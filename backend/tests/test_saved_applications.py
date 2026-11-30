@@ -63,7 +63,7 @@ def _create_opp(client, headers, title="Summer Internship", **overrides):
 
 
 def test_save_list_and_unsave(client):
-    token = _register(client)
+    token = _register(client, role="admin")
     headers = _headers(token)
 
     opp = _create_opp(client, headers)
@@ -91,7 +91,7 @@ def test_save_list_and_unsave(client):
 
 
 def test_application_create_update_delete(client):
-    token = _register(client)
+    token = _register(client, role="admin")
     headers = _headers(token)
 
     opp = _create_opp(client, headers)
@@ -136,7 +136,7 @@ def test_application_create_update_delete(client):
 
 
 def test_opportunity_search_filters_pagination(client):
-    token = _register(client)
+    token = _register(client, role="admin")
     headers = _headers(token)
 
     _create_opp(client, headers, title="Hackathon Jaipur", category="hackathon")

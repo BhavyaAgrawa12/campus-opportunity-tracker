@@ -1,29 +1,76 @@
+import secrets
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import decode_token
+from app.core.security import decode_token_payload
 from app.models.enums import UserRole
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+SESSION_COOKIE_NAME = "cot_session"
+CSRF_COOKIE_NAME = "cot_csrf"
+_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 DbDep = Annotated[Session, Depends(get_db)]
-TokenDep = Annotated[str, Depends(oauth2_scheme)]
+TokenDep = Annotated[str | None, Depends(oauth2_scheme)]
 
 
-def get_current_user(db: DbDep, token: TokenDep) -> User:
-    subject = decode_token(token)
+def extract_session_token(request: Request, bearer_token: str | None) -> tuple[str | None, bool]:
+    """Return (token, used_cookie). Bearer header takes precedence over cookie."""
+    if bearer_token:
+        return bearer_token, False
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token, True
+    return None, False
+
+
+def get_current_user(request: Request, db: DbDep, bearer_token: TokenDep) -> User:
+    token, used_cookie = extract_session_token(request, bearer_token)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if used_cookie and request.method.upper() in _MUTATING_METHODS:
+        cookie_csrf = request.cookies.get(CSRF_COOKIE_NAME)
+        header_csrf = request.headers.get("X-CSRF-Token")
+        if (
+            not cookie_csrf
+            or not header_csrf
+            or not secrets.compare_digest(cookie_csrf, header_csrf)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid or missing CSRF token",
+            )
+
+    payload = decode_token_payload(token)
+    subject = payload.get("sub") if payload else None
     if subject is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    jti = payload.get("jti") if payload else None
+    if jti and db.get(RevokedToken, str(jti)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     try:
         user_id = uuid.UUID(subject)
     except ValueError as exc:

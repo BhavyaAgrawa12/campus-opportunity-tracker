@@ -1,12 +1,29 @@
 from collections import defaultdict, deque
+from datetime import datetime, timezone
+import os
+import secrets
 import time
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbDep
-from app.core.security import create_access_token, hash_password, verify_password
+from app.api.deps import (
+    CSRF_COOKIE_NAME,
+    CurrentUser,
+    DbDep,
+    SESSION_COOKIE_NAME,
+    TokenDep,
+    extract_session_token,
+)
+from app.core.config import settings
+from app.core.security import (
+    create_access_token,
+    decode_token_payload,
+    hash_password,
+    verify_password,
+)
 from app.models.enums import UserRole
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 from app.schemas.auth import Token, UserCreate, UserLogin, UserRead, UserUpdate
 
@@ -15,6 +32,56 @@ router = APIRouter()
 _AUTH_WINDOW_SECONDS = 60.0
 _AUTH_MAX_ATTEMPTS = 25
 _auth_attempts: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _is_secure_cookie_request(request: Request) -> bool:
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
+    return (
+        request.url.scheme == "https"
+        or forwarded_proto == "https"
+        or settings.ENVIRONMENT.lower() == "production"
+        or os.getenv("RENDER", "").lower() == "true"
+    )
+
+
+def _set_auth_cookies(
+    response: Response, request: Request, access_token: str, csrf_token: str
+) -> None:
+    is_secure = _is_secure_cookie_request(request)
+    samesite = "none" if is_secure else "lax"
+    max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=access_token,
+        httponly=True,
+        secure=is_secure,
+        samesite=samesite,
+        max_age=max_age,
+        path="/",
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        httponly=True,
+        secure=is_secure,
+        samesite=samesite,
+        max_age=max_age,
+        path="/",
+    )
+    response.headers["X-CSRF-Token"] = csrf_token
+
+
+def _clear_auth_cookies(response: Response, request: Request) -> None:
+    is_secure = _is_secure_cookie_request(request)
+    samesite = "none" if is_secure else "lax"
+    for name in (SESSION_COOKIE_NAME, CSRF_COOKIE_NAME):
+        response.delete_cookie(
+            key=name,
+            path="/",
+            secure=is_secure,
+            samesite=samesite,
+        )
 
 
 def _check_auth_rate_limit(request: Request) -> None:
@@ -35,7 +102,9 @@ def _check_auth_rate_limit(request: Request) -> None:
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, request: Request, db: DbDep) -> Token:
+def register(
+    payload: UserCreate, request: Request, response: Response, db: DbDep
+) -> Token:
     _check_auth_rate_limit(request)
     if len(payload.password.encode("utf-8")) > 72:
         raise HTTPException(
@@ -64,11 +133,15 @@ def register(payload: UserCreate, request: Request, db: DbDep) -> Token:
     db.commit()
     db.refresh(user)
     access_token = create_access_token(subject=str(user.id))
-    return Token(access_token=access_token)
+    csrf_token = secrets.token_urlsafe(32)
+    _set_auth_cookies(response, request, access_token, csrf_token)
+    return Token(access_token=access_token, csrf_token=csrf_token)
 
 
 @router.post("/login", response_model=Token)
-def login(payload: UserLogin, request: Request, db: DbDep) -> Token:
+def login(
+    payload: UserLogin, request: Request, response: Response, db: DbDep
+) -> Token:
     _check_auth_rate_limit(request)
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if (
@@ -82,11 +155,51 @@ def login(payload: UserLogin, request: Request, db: DbDep) -> Token:
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token = create_access_token(subject=str(user.id))
-    return Token(access_token=access_token)
+    csrf_token = secrets.token_urlsafe(32)
+    _set_auth_cookies(response, request, access_token, csrf_token)
+    return Token(access_token=access_token, csrf_token=csrf_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request,
+    response: Response,
+    db: DbDep,
+    current_user: CurrentUser,
+    bearer_token: TokenDep,
+) -> None:
+    token, _ = extract_session_token(request, bearer_token)
+    if token:
+        payload = decode_token_payload(token)
+        jti = payload.get("jti") if payload else None
+        exp = payload.get("exp") if payload else None
+        if jti:
+            expires_at = (
+                datetime.fromtimestamp(exp, tz=timezone.utc)
+                if isinstance(exp, (int, float))
+                else datetime.now(timezone.utc)
+            )
+            db.merge(RevokedToken(jti=str(jti), expires_at=expires_at))
+            db.commit()
+    _clear_auth_cookies(response, request)
 
 
 @router.get("/me", response_model=UserRead)
-def me(current_user: CurrentUser) -> User:
+def me(request: Request, response: Response, current_user: CurrentUser) -> User:
+    csrf_token = request.cookies.get(CSRF_COOKIE_NAME)
+    if not csrf_token:
+        csrf_token = secrets.token_urlsafe(32)
+        is_secure = _is_secure_cookie_request(request)
+        response.set_cookie(
+            key=CSRF_COOKIE_NAME,
+            value=csrf_token,
+            httponly=True,
+            secure=is_secure,
+            samesite="none" if is_secure else "lax",
+            max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            path="/",
+        )
+    response.headers["X-CSRF-Token"] = csrf_token
     return current_user
 
 

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { api, getAuthToken, setAuthToken } from '../api/client';
+import { api, setCsrfToken } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -9,17 +9,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     async function loadUser() {
-      const token = getAuthToken();
-      if (!token) {
-        setLoading(false);
-        return;
-      }
       try {
         const profile = await api.getMe();
         setUser(profile);
       } catch (err) {
-        console.error('Failed to load current user:', err);
-        setAuthToken(null);
+        if (err.status !== 401) {
+          console.error('Failed to load current user:', err);
+        }
+        setCsrfToken(null);
         setUser(null);
       } finally {
         setLoading(false);
@@ -29,16 +26,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (email, password) => {
-    const data = await api.login(email, password);
-    setAuthToken(data.access_token);
+    await api.login(email, password);
     const profile = await api.getMe();
     setUser(profile);
     return profile;
   };
 
   const register = async (payload) => {
-    const data = await api.register(payload);
-    setAuthToken(data.access_token);
+    await api.register(payload);
     const profile = await api.getMe();
     setUser(profile);
     return profile;
@@ -50,9 +45,15 @@ export function AuthProvider({ children }) {
     return updated;
   };
 
-  const logout = () => {
-    setAuthToken(null);
-    setUser(null);
+  const logout = async () => {
+    try {
+      await api.logout();
+    } catch (err) {
+      console.warn('Logout request failed:', err);
+    } finally {
+      setCsrfToken(null);
+      setUser(null);
+    }
   };
 
   return (

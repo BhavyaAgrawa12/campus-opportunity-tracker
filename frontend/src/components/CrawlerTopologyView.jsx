@@ -17,7 +17,10 @@ export default function CrawlerTopologyView({ onSyncCompleted }) {
     try {
       const [srcRes, logsRes] = await Promise.all([
         api.getSources(),
-        api.getScraperLogs(),
+        api.getScraperLogs().catch((err) => {
+          if (err.status === 401 || err.status === 403) return [];
+          throw err;
+        }),
       ]);
       setSources(srcRes || []);
       setLogs(logsRes || []);

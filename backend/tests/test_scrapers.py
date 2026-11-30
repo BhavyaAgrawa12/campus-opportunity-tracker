@@ -126,8 +126,35 @@ def test_scrapers_api_list_and_logs(client):
     assert "company_careers" in source_names
     assert "remotive" in source_names
 
-    # Test GET /api/scrapers/logs
-    logs_resp = client.get("/api/scrapers/logs")
+    # Test GET /api/scrapers/logs requires admin
+    assert client.get("/api/scrapers/logs").status_code == 401
+
+    from sqlalchemy import select
+    from app.core.database import get_db
+    from app.main import app
+    from app.models.enums import UserRole
+    from app.models.user import User
+
+    reg_resp = client.post(
+        "/api/auth/register",
+        json={"name": "Admin", "email": "admin.logs@poornima.edu.in", "password": "secret123!"},
+    )
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        u = db.scalar(select(User).where(User.email == "admin.logs@poornima.edu.in"))
+        u.role = UserRole.admin
+        db.commit()
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    logs_resp = client.get(
+        "/api/scrapers/logs",
+        headers={"Authorization": f"Bearer {reg_resp.json()['access_token']}"},
+    )
     assert logs_resp.status_code == 200
     assert isinstance(logs_resp.json(), list)
 
@@ -171,12 +198,19 @@ def test_scrapers_status_api(client):
     assert isinstance(data["sources"], list)
 
 
-def test_scrapers_refresh_api(client):
+def test_scrapers_refresh_api(client, monkeypatch):
+    from sqlalchemy import select
+    from app.api.routes import scrapers as scrapers_route
+    from app.core.database import get_db
+    from app.main import app
+    from app.models.enums import UserRole
+    from app.models.user import User
+
     # Unauthenticated should be rejected
     unauth_resp = client.post("/api/scrapers/refresh")
     assert unauth_resp.status_code == 401
 
-    # Register authenticated user
+    # Student should be forbidden (403)
     reg_resp = client.post(
         "/api/auth/register",
         json={
@@ -188,6 +222,21 @@ def test_scrapers_refresh_api(client):
     )
     token = reg_resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/scrapers/refresh", headers=headers).status_code == 403
+
+    # Promote to admin and reset cooldown
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        u = db.scalar(select(User).where(User.email == "sync.user@poornima.edu.in"))
+        u.role = UserRole.admin
+        db.commit()
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+    monkeypatch.setattr(scrapers_route, "_last_manual_refresh_at", None)
 
     with patch("app.core.scheduler.scraper_scheduler.execute_scrape") as mock_exec:
         mock_exec.return_value = [

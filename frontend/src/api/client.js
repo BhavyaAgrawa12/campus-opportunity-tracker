@@ -1,31 +1,35 @@
 const API_BASE = `${(import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '')}/api`;
 
-export function getAuthToken() {
-  return localStorage.getItem('cot_token');
+// Keep CSRF token only in memory (session JWT lives in HttpOnly cookie, never localStorage)
+let csrfToken = null;
+
+export function setCsrfToken(token) {
+  csrfToken = token || null;
 }
 
-export function setAuthToken(token) {
-  if (token) {
-    localStorage.setItem('cot_token', token);
-  } else {
-    localStorage.removeItem('cot_token');
-  }
-}
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 async function request(endpoint, options = {}) {
-  const token = getAuthToken();
+  const method = (options.method || 'GET').toUpperCase();
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(MUTATING_METHODS.has(method) && csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
     ...(options.headers || {}),
   };
 
   const config = {
     ...options,
+    method,
+    credentials: 'include',
     headers,
   };
 
   const response = await fetch(`${API_BASE}${endpoint}`, config);
+
+  const responseCsrf = response.headers.get('X-CSRF-Token');
+  if (responseCsrf) {
+    csrfToken = responseCsrf;
+  }
 
   if (!response.ok) {
     let errorDetail = 'Request failed';
@@ -44,7 +48,11 @@ async function request(endpoint, options = {}) {
     return null;
   }
 
-  return response.json();
+  const data = await response.json();
+  if (data && typeof data === 'object' && data.csrf_token) {
+    csrfToken = data.csrf_token;
+  }
+  return data;
 }
 
 export const api = {
@@ -60,6 +68,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  logout: () => request('/auth/logout', { method: 'POST' }),
 
   getMe: () => request('/auth/me'),
   updateProfile: (payload) =>

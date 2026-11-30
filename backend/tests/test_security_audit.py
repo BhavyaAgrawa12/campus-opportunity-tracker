@@ -131,3 +131,126 @@ def test_security_headers_present(client):
     assert resp.status_code == 200
     assert resp.headers.get("X-Frame-Options") == "DENY"
     assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert "Content-Security-Policy" in resp.headers
+
+
+def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch):
+    from unittest.mock import AsyncMock
+    from sqlalchemy import select
+    from app.api.routes import scrapers as scrapers_route
+    from app.core.database import get_db
+    from app.core.scheduler import scraper_scheduler
+    from app.main import app
+    from app.models.enums import UserRole
+    from app.models.user import User
+
+    # Public aggregate status and source list remain accessible
+    assert client.get("/api/scrapers/status").status_code == 200
+    assert client.get("/api/scrapers").status_code == 200
+
+    # Unauthenticated rejected on logs and refresh
+    assert client.get("/api/scrapers/logs").status_code == 401
+    assert client.post("/api/scrapers/refresh").status_code == 401
+
+    # Student rejected (403)
+    r_student, student_email = _register_user(client)
+    student_headers = {"Authorization": f"Bearer {r_student.json()['access_token']}"}
+    assert client.get("/api/scrapers/logs", headers=student_headers).status_code == 403
+    assert client.post("/api/scrapers/refresh", headers=student_headers).status_code == 403
+
+    # Promote a second user to admin
+    r_admin, admin_email = _register_user(client)
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        admin_user = db.scalar(select(User).where(User.email == admin_email))
+        admin_user.role = UserRole.admin
+        db.commit()
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    admin_headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+    assert client.get("/api/scrapers/logs", headers=admin_headers).status_code == 200
+
+    # Reset cooldown & mock execute_scrape
+    monkeypatch.setattr(scrapers_route, "_last_manual_refresh_at", None)
+    monkeypatch.setattr(scraper_scheduler, "execute_scrape", AsyncMock(return_value=[]))
+
+    first = client.post("/api/scrapers/refresh", headers=admin_headers)
+    assert first.status_code == 200
+
+    # Immediate repeat hits cooldown (429)
+    second = client.post("/api/scrapers/refresh", headers=admin_headers)
+    assert second.status_code == 429
+    assert "Retry-After" in second.headers
+
+
+def test_httponly_cookie_csrf_and_server_logout(client):
+    reg_resp, _ = _register_user(client)
+    assert reg_resp.status_code == 201
+    assert "cot_session" in reg_resp.cookies
+    assert "cot_csrf" in reg_resp.cookies
+    csrf_token = reg_resp.json()["csrf_token"]
+    assert csrf_token
+
+    # Cookie-based GET works without Bearer header
+    me_resp = client.get("/api/auth/me")
+    assert me_resp.status_code == 200
+    assert me_resp.headers.get("X-CSRF-Token")
+
+    # Cookie-based PATCH without X-CSRF-Token fails with 403
+    bad_patch = client.patch("/api/auth/me", json={"location": "Jaipur"})
+    assert bad_patch.status_code == 403
+
+    # Cookie-based PATCH with valid X-CSRF-Token succeeds
+    ok_patch = client.patch(
+        "/api/auth/me",
+        json={"location": "Jaipur"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert ok_patch.status_code == 200
+    assert ok_patch.json()["location"] == "Jaipur"
+
+    # Server-side logout revokes token and clears cookies
+    old_bearer = reg_resp.json()["access_token"]
+    logout_resp = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    assert logout_resp.status_code == 204
+
+    # Subsequent request using either cookie or old Bearer token is rejected
+    assert client.get("/api/auth/me").status_code == 401
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": f"Bearer {old_bearer}"}).status_code
+        == 401
+    )
+
+
+def test_production_settings_require_strong_secret_and_restrictive_defaults(monkeypatch):
+    import pytest as _pytest
+    from pydantic import ValidationError
+    from app.core.config import Settings
+
+    monkeypatch.delenv("MAILBOX_ENABLED", raising=False)
+    monkeypatch.delenv("RESTRICT_FEED_WRITES", raising=False)
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+
+    # Default dev settings are restrictive on mailbox and shared feed writes
+    dev_settings = Settings(_env_file=None)
+    assert dev_settings.MAILBOX_ENABLED is False
+    assert dev_settings.RESTRICT_FEED_WRITES is True
+
+    # Production with default or short secret must fail validation
+    with _pytest.raises(ValidationError):
+        Settings(_env_file=None, ENVIRONMENT="production")
+    with _pytest.raises(ValidationError):
+        Settings(_env_file=None, ENVIRONMENT="production", SECRET_KEY="too-short")
+
+    # Production with strong >=32 char secret succeeds
+    prod_settings = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        SECRET_KEY="a" * 32,
+    )
+    assert prod_settings.ENVIRONMENT == "production"

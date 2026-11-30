@@ -4,6 +4,8 @@ from cryptography.fernet import Fernet
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["FERNET_KEY"] = Fernet.generate_key().decode()
+os.environ.setdefault("MAILBOX_ENABLED", "true")
+os.environ.setdefault("ENVIRONMENT", "test")
 
 import pytest
 from fastapi.testclient import TestClient

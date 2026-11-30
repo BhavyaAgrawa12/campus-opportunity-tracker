@@ -1,16 +1,21 @@
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import desc, select
 
-from app.api.deps import CurrentAdmin, CurrentUser, DbDep
+from app.api.deps import CurrentAdmin, DbDep
 from app.core.scheduler import scraper_scheduler
 from app.models.enums import SourceStatus, SourceType
 from app.models.source import ScrapingLog, Source
 from pipeline.runner import ADAPTER_REGISTRY, run_adapter_pipeline, run_all_scrapers
 
 router = APIRouter()
+
+_MANUAL_REFRESH_COOLDOWN_SECONDS = 300
+_last_manual_refresh_at: float | None = None
 
 
 @router.get("/status")
@@ -20,8 +25,10 @@ def get_scraper_status() -> dict:
 
 
 @router.post("/refresh")
-async def refresh_all_scrapers(current_user: CurrentUser) -> dict:
-    """Trigger an immediate scraping execution across all adapters and reset the 24-hr countdown."""
+async def refresh_all_scrapers(current_admin: CurrentAdmin) -> dict:
+    """Trigger an immediate scraping execution across all adapters (admin-only with cooldown)."""
+    global _last_manual_refresh_at
+
     if scraper_scheduler.is_running:
         return {
             "status": "in_progress",
@@ -29,6 +36,18 @@ async def refresh_all_scrapers(current_user: CurrentUser) -> dict:
             "data": scraper_scheduler.get_status(),
         }
 
+    now = time.monotonic()
+    if _last_manual_refresh_at is not None:
+        elapsed = now - _last_manual_refresh_at
+        if elapsed < _MANUAL_REFRESH_COOLDOWN_SECONDS:
+            remaining = max(1, int(_MANUAL_REFRESH_COOLDOWN_SECONDS - elapsed))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Manual scraper refresh is on cooldown. Please wait {remaining}s before retrying.",
+                headers={"Retry-After": str(remaining)},
+            )
+
+    _last_manual_refresh_at = now
     results = await scraper_scheduler.execute_scrape()
     total_found = sum(r.get("records_found", 0) for r in results)
     total_added = sum(r.get("records_added", 0) for r in results)
@@ -121,9 +140,10 @@ def toggle_source(source_name: str, db: DbDep, current_admin: CurrentAdmin) -> d
 @router.get("/logs", response_model=list[dict])
 def list_scraping_logs(
     db: DbDep,
+    current_admin: CurrentAdmin,
     limit: int = Query(default=20, ge=1, le=100),
 ) -> list[dict]:
-    """Retrieve audit history of recent scraper runs."""
+    """Retrieve audit history of recent scraper runs (admin-only)."""
     logs = db.scalars(
         select(ScrapingLog)
         .order_by(desc(ScrapingLog.started_at))
