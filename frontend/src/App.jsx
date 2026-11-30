@@ -18,6 +18,8 @@ import ProfileModal from './components/ProfileModal';
 import { api } from './api/client';
 import { useAuth } from './context/AuthContext';
 
+const mailboxEnabled = import.meta.env.VITE_MAILBOX_ENABLED !== 'false';
+
 function computeMatch(opp, user) {
   if (!user) return { matchScore: 0, matchedSkills: [] };
 
@@ -145,7 +147,7 @@ export default function App() {
       setOpportunities(res.items || []);
     } catch (err) {
       console.error('Failed to load opportunities:', err);
-      setError('Could not connect to backend server. Please verify the API is running and try again.');
+      setError('Opportunities are temporarily unavailable. Try again in a moment.');
     } finally {
       setLoading(false);
     }
@@ -303,7 +305,7 @@ export default function App() {
       }
       setApplications(updated);
       localStorage.setItem('cot_guest_apps', JSON.stringify(updated));
-      showToast(`Pipeline updated to "${status || 'applied'}".`);
+      showToast(`Application moved to "${status || 'applied'}".`);
       return;
     }
 
@@ -314,7 +316,7 @@ export default function App() {
         setApplications((prev) =>
           prev.map((a) => (a.id === existing.id ? { ...updated, opportunity: existing.opportunity } : a))
         );
-        showToast(`Pipeline updated to "${status || existing.status}".`);
+        showToast(`Application moved to "${status || existing.status}".`);
       } else {
         const created = await api.createApplication({
           opportunity_id: opportunityId,
@@ -502,7 +504,7 @@ export default function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenEmailModal={() => setEmailModalOpen(true)}
+        onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
         onOpenAdminModal={() => setAdminModalOpen(true)}
         onOpenProfile={() => setProfileModalOpen(true)}
         onOpenSearch={() => setSearchModalOpen(true)}
@@ -518,8 +520,8 @@ export default function App() {
         setActiveTab={setActiveTab}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenAdmin={() => setAdminModalOpen(true)}
-        onOpenEmailModal={() => setEmailModalOpen(true)}
+        onOpenAdmin={user?.role === 'admin' ? () => setAdminModalOpen(true) : undefined}
+        onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -579,7 +581,14 @@ export default function App() {
           {/* VIEW 1: Radar & Opportunity Bento Feed */}
           {activeTab === 'radar' && (
             <div className="space-y-5 sm:space-y-6 w-full min-w-0">
-              {/* Prime Match Bento Hero */}
+              <header className="space-y-1">
+                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+                  Find your next opportunity
+                </h1>
+                <p className="text-body-md text-on-surface-variant">
+                  Browse internships, hackathons and jobs, and keep track of what you apply for.
+                </p>
+              </header>
               {primeMatchOpportunity && (
                 <PrimeMatchHero
                   opportunity={primeMatchOpportunity}

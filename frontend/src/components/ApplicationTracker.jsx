@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 const STAGES = [
-  { id: 'saved', label: 'Saved / Radar', dotColor: 'bg-outline' },
+  { id: 'saved', label: 'Saved', dotColor: 'bg-outline' },
   { id: 'applied', label: 'Applied', dotColor: 'bg-secondary' },
   { id: 'shortlisted', label: 'Shortlisted', dotColor: 'bg-primary' },
   { id: 'interview', label: 'Technical / Interview', dotColor: 'bg-primary-container' },
@@ -155,7 +155,7 @@ export default function ApplicationTracker({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono-micro text-[10px] sm:text-mono-micro px-2 py-0.5 rounded-full bg-secondary/15 text-secondary tracking-widest uppercase flex items-center gap-1.5 border border-secondary/30">
                 <span className="h-1.5 w-1.5 rounded-full bg-secondary animate-pulse"></span>
-                Pipeline Stream
+                Application tracker
               </span>
               <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant">
                 // SPRINT &apos;25
@@ -188,7 +188,7 @@ export default function ApplicationTracker({
                 type="button"
                 onClick={handleExportCSV}
                 className="flex items-center gap-1.5 min-h-9 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-xs sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-                title="Export Pipeline CSV"
+                title="Export applications as CSV"
               >
                 <span className="material-symbols-outlined text-[16px] sm:text-[18px] text-secondary">
                   download

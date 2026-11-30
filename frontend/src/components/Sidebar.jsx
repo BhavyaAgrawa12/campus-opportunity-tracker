@@ -13,29 +13,29 @@ export default function Sidebar({
   const navItems = [
     {
       id: 'radar',
-      label: 'Opportunity Stream',
+      label: 'Browse opportunities',
       icon: 'radar',
       badge: null,
     },
     {
       id: 'pipeline',
-      label: 'Active Pipeline',
+      label: 'Applications',
       icon: 'view_kanban',
       badge: applicationsCount > 0 ? applicationsCount : null,
       badgeColor: 'bg-primary-container text-on-primary',
     },
     {
       id: 'saved',
-      label: 'Saved Opportunities',
+      label: 'Saved',
       icon: 'bookmark',
       badge: savedCount > 0 ? savedCount : null,
       badgeColor: 'bg-surface-container-highest text-secondary',
     },
     {
       id: 'scrapers',
-      label: 'Crawler Topology',
+      label: 'Sources',
       icon: 'hub',
-      badge: 'LIVE',
+      badge: null,
       badgeColor: 'bg-tertiary-container/30 text-tertiary',
     },
   ];
@@ -61,13 +61,9 @@ export default function Sidebar({
           {/* Header indicator & mobile close button */}
           <div className="px-3 flex items-center justify-between gap-2 min-w-0">
             <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase tracking-wider truncate">
-              Telemetry Feeds
+              Workspace
             </span>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
-              </span>
               <button
                 type="button"
                 onClick={onCloseMobile}
@@ -87,6 +83,7 @@ export default function Sidebar({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => {
                     setActiveTab(item.id);
                     if (onCloseMobile) onCloseMobile();
@@ -120,25 +117,7 @@ export default function Sidebar({
 
         {/* Bottom Status Block */}
         <div className="flex flex-col gap-2.5 px-1 pt-4 min-w-0">
-          {/* Engine health gauge */}
-          <div className="p-3 rounded-lg bg-surface-container-low border border-hairline flex flex-col gap-2 min-w-0">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="font-mono-micro text-mono-micro text-on-surface-variant truncate">
-                SYNC ENGINE
-              </span>
-              <span className="font-mono-micro text-mono-micro text-tertiary font-bold flex-shrink-0">
-                99.98%
-              </span>
-            </div>
-            <div className="w-full bg-surface-container-highest h-1 rounded-full overflow-hidden">
-              <div className="bg-tertiary h-full w-[94%] transition-all"></div>
-            </div>
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant/80 text-[10px] truncate">
-              8 portals • 24h cron active
-            </span>
-          </div>
-
-          {/* Mailbox shortcut (ensures mobile access too) */}
+          {onOpenEmailModal && (
           <button
             type="button"
             onClick={() => {
@@ -158,7 +137,9 @@ export default function Sidebar({
             </span>
           </button>
 
-          {/* Admin console button */}
+          )}
+
+          {onOpenAdmin && (
           <button
             type="button"
             onClick={() => {
@@ -177,6 +158,7 @@ export default function Sidebar({
               lock
             </span>
           </button>
+          )}
         </div>
       </aside>
     </>

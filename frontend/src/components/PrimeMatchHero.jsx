@@ -11,7 +11,6 @@ export default function PrimeMatchHero({
   if (!opportunity) return null;
 
   const {
-    id,
     title,
     organization,
     category,
@@ -23,7 +22,7 @@ export default function PrimeMatchHero({
     mode,
     source,
     application_url,
-    matchScore = 94,
+    matchScore = 0,
     matchedSkills = [],
   } = opportunity;
 
@@ -43,10 +42,10 @@ export default function PrimeMatchHero({
     ? 'Stipend / Paid'
     : 'Unpaid / Open';
 
-  const scorePercent = Math.max(10, Math.min(99, matchScore || 85));
+  const scorePercent = matchScore;
 
   return (
-    <div className="rounded-xl bg-surface-container-low border border-hairline p-4 sm:p-5 lg:p-7 relative overflow-hidden flex flex-col justify-between shadow-bento-card w-full max-w-full min-w-0">
+    <div className="rounded-2xl bg-gradient-to-br from-primary-container/20 via-surface-container to-surface-container-low border border-hairline p-4 sm:p-5 lg:p-7 relative overflow-hidden flex flex-col justify-between shadow-bento-card w-full max-w-full min-w-0">
       {/* Corner Atmosphere Radial Flare */}
       <div className="absolute -right-16 -top-16 w-48 sm:w-64 h-48 sm:h-64 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -55,13 +54,10 @@ export default function PrimeMatchHero({
         <div className="flex flex-col gap-1 w-full sm:flex-1 max-w-2xl min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
             <span className="px-2 py-0.5 rounded bg-surface-container-high text-secondary font-mono-micro uppercase tracking-wider font-semibold border border-hairline text-[10px] sm:text-mono-micro">
-              PRIME MATCH // OP-{id ? String(id).slice(0, 4) : '01'}
+              {matchScore > 0 ? 'Top match for you' : 'Featured opportunity'}
             </span>
             <span className="font-mono-micro text-on-surface-variant text-[10px] sm:text-mono-micro truncate max-w-[140px]">
-              SRC: {source ? source.toUpperCase() : 'VERIFIED'}
-            </span>
-            <span className="font-mono-micro px-1.5 py-0.5 rounded bg-tertiary-container/20 text-tertiary text-[10px] sm:text-mono-micro">
-              TOP RANKED
+              {source?.replaceAll('_', ' ')}
             </span>
           </div>
 
@@ -111,7 +107,7 @@ export default function PrimeMatchHero({
           </div>
         </div>
 
-        {/* Match Radial Gauge (Inline SVG) */}
+        {matchScore > 0 && (
         <div className="flex items-center sm:flex-col bg-surface-container-high/60 backdrop-blur-md p-2 sm:p-3 rounded-xl border border-hairline flex-shrink-0 gap-2 sm:gap-0 self-start sm:self-center">
           <div className="relative w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center flex-shrink-0">
             <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 36 36" aria-hidden="true">
@@ -142,9 +138,10 @@ export default function PrimeMatchHero({
             </div>
           </div>
           <span className="sm:hidden font-mono-micro text-xs text-on-surface-variant font-medium">
-            Candidate Alignment
+            Profile match
           </span>
         </div>
+        )}
       </div>
 
       {/* Mid Spec Strip: High-Density Meta & Stipend */}
@@ -178,7 +175,7 @@ export default function PrimeMatchHero({
             PIPELINE
           </span>
           <span className="font-mono-code text-xs sm:text-mono-code text-primary font-medium capitalize truncate">
-            {applicationStatus || 'Radar'}
+            {applicationStatus || 'Not tracked'}
           </span>
         </div>
       </div>

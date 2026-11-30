@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = `${(import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '')}/api`;
 
 export function getAuthToken() {
   return localStorage.getItem('cot_token');

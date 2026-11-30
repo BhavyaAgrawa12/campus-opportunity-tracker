@@ -22,8 +22,8 @@ export default function UrgencyTicker({
   useEffect(() => {
     api.getScraperStatus()
       .then((res) => {
-        if (res?.last_run_at) {
-          setLastSyncTime(formatRelativeTime(res.last_run_at));
+        if (res?.last_scraped_at) {
+          setLastSyncTime(formatRelativeTime(res.last_scraped_at));
         }
       })
       .catch(() => {});
@@ -76,13 +76,13 @@ export default function UrgencyTicker({
               timer
             </span>
             <span className="font-mono-micro text-mono-micro uppercase tracking-wider font-semibold whitespace-nowrap">
-              T-MINUS:
+              Deadlines
             </span>
           </div>
 
           {urgentItems.length === 0 ? (
             <div className="text-body-sm text-on-surface-variant font-mono-micro px-2 py-1 truncate min-w-0">
-              All deadlines stable. Monitoring feeds...
+              No upcoming deadlines
             </div>
           ) : (
             urgentItems.map((item) => {

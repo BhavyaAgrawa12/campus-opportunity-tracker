@@ -220,7 +220,7 @@ export default function OpportunityCard({
             Status:
           </span>
           <select
-            aria-label={`Pipeline status for ${title}`}
+            aria-label={`Application status for ${title}`}
             value={applicationStatus || ''}
             onChange={(e) => {
               e.stopPropagation();
@@ -232,7 +232,7 @@ export default function OpportunityCard({
             className="text-[11px] sm:text-mono-micro font-mono-micro py-1.5 px-2 bg-surface-container-high border border-hairline rounded-md text-on-surface focus:outline-none focus:border-secondary cursor-pointer capitalize min-w-0 max-w-full"
           >
             <option value="" className="bg-surface-container text-on-surface-variant">
-              Pipeline...
+              Track application
             </option>
             {STAGE_OPTIONS.map((st) => (
               <option
