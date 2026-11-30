@@ -1,11 +1,9 @@
-from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import secrets
-import time
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.deps import (
     CSRF_COOKIE_NAME,
@@ -23,15 +21,15 @@ from app.core.security import (
     verify_password,
 )
 from app.models.enums import UserRole
+from app.models.rate_limit import AuthRateLimit
 from app.models.revoked_token import RevokedToken
 from app.models.user import User
 from app.schemas.auth import Token, UserCreate, UserLogin, UserRead, UserUpdate
 
 router = APIRouter()
 
-_AUTH_WINDOW_SECONDS = 60.0
+_AUTH_WINDOW_SECONDS = 60
 _AUTH_MAX_ATTEMPTS = 25
-_auth_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _is_secure_cookie_request(request: Request) -> bool:
@@ -48,7 +46,8 @@ def _set_auth_cookies(
     response: Response, request: Request, access_token: str, csrf_token: str
 ) -> None:
     is_secure = _is_secure_cookie_request(request)
-    samesite = "none" if is_secure else "lax"
+    # First-party Lax works via same-origin Vercel /api proxy even with 3rd-party cookies blocked
+    samesite = "lax"
     max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
 
     response.set_cookie(
@@ -74,38 +73,73 @@ def _set_auth_cookies(
 
 def _clear_auth_cookies(response: Response, request: Request) -> None:
     is_secure = _is_secure_cookie_request(request)
-    samesite = "none" if is_secure else "lax"
     for name in (SESSION_COOKIE_NAME, CSRF_COOKIE_NAME):
         response.delete_cookie(
             key=name,
             path="/",
             secure=is_secure,
-            samesite=samesite,
+            samesite="lax",
         )
 
 
-def _check_auth_rate_limit(request: Request) -> None:
-    client_host = request.client.host if request.client else "unknown"
+def _extract_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        first_hop = forwarded.split(",")[0].strip()
+        if first_hop:
+            return first_hop
+    return request.client.host if request.client else "unknown"
+
+
+def _check_auth_rate_limit(request: Request, db: DbDep) -> None:
+    client_host = _extract_client_ip(request)
     if client_host == "testclient":
         return
-    now = time.monotonic()
-    bucket = _auth_attempts[client_host]
-    while bucket and (now - bucket[0]) > _AUTH_WINDOW_SECONDS:
-        bucket.popleft()
-    if len(bucket) >= _AUTH_MAX_ATTEMPTS:
+
+    now = datetime.now(timezone.utc)
+    # Opportunistically prune expired rate-limit entries
+    db.execute(delete(AuthRateLimit).where(AuthRateLimit.window_expires_at <= now))
+
+    key = f"auth:{client_host[:100]}"
+    entry = db.get(AuthRateLimit, key)
+    if entry is None:
+        db.add(
+            AuthRateLimit(
+                key=key,
+                count=1,
+                window_expires_at=now + timedelta(seconds=_AUTH_WINDOW_SECONDS),
+            )
+        )
+        db.commit()
+        return
+
+    expires_at = entry.window_expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if expires_at <= now:
+        entry.count = 1
+        entry.window_expires_at = now + timedelta(seconds=_AUTH_WINDOW_SECONDS)
+        db.commit()
+        return
+
+    if entry.count >= _AUTH_MAX_ATTEMPTS:
+        retry_after = max(1, int((expires_at - now).total_seconds()))
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many authentication attempts. Please wait a minute and try again.",
-            headers={"Retry-After": "60"},
+            headers={"Retry-After": str(retry_after)},
         )
-    bucket.append(now)
+
+    entry.count += 1
+    db.commit()
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 def register(
     payload: UserCreate, request: Request, response: Response, db: DbDep
 ) -> Token:
-    _check_auth_rate_limit(request)
+    _check_auth_rate_limit(request, db)
     if len(payload.password.encode("utf-8")) > 72:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -142,7 +176,7 @@ def register(
 def login(
     payload: UserLogin, request: Request, response: Response, db: DbDep
 ) -> Token:
-    _check_auth_rate_limit(request)
+    _check_auth_rate_limit(request, db)
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if (
         user is None
@@ -174,10 +208,12 @@ def logout(
         jti = payload.get("jti") if payload else None
         exp = payload.get("exp") if payload else None
         if jti:
+            now = datetime.now(timezone.utc)
+            db.execute(delete(RevokedToken).where(RevokedToken.expires_at <= now))
             expires_at = (
                 datetime.fromtimestamp(exp, tz=timezone.utc)
                 if isinstance(exp, (int, float))
-                else datetime.now(timezone.utc)
+                else now
             )
             db.merge(RevokedToken(jti=str(jti), expires_at=expires_at))
             db.commit()
@@ -195,7 +231,7 @@ def me(request: Request, response: Response, current_user: CurrentUser) -> User:
             value=csrf_token,
             httponly=True,
             secure=is_secure,
-            samesite="none" if is_secure else "lax",
+            samesite="lax",
             max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             path="/",
         )

@@ -5,9 +5,11 @@ from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any
 
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select
 
 from app.core.database import SessionLocal
+from app.models.rate_limit import AuthRateLimit
+from app.models.revoked_token import RevokedToken
 from app.models.source import ScrapingLog, Source
 from pipeline.runner import run_all_scrapers, update_expired_opportunities
 
@@ -112,12 +114,17 @@ class ScraperScheduler:
                 loop = asyncio.get_running_loop()
                 results = await loop.run_in_executor(None, run_all_scrapers)
 
-                # Auto-expire past deadline opportunities
-                def _expire():
+                # Auto-expire past deadline opportunities & prune expired security records
+                def _expire_and_prune():
                     with SessionLocal() as db:
-                        return update_expired_opportunities(db)
+                        expired = update_expired_opportunities(db)
+                        now_utc = datetime.now(timezone.utc)
+                        db.execute(delete(RevokedToken).where(RevokedToken.expires_at <= now_utc))
+                        db.execute(delete(AuthRateLimit).where(AuthRateLimit.window_expires_at <= now_utc))
+                        db.commit()
+                        return expired
 
-                expired_count = await loop.run_in_executor(None, _expire)
+                expired_count = await loop.run_in_executor(None, _expire_and_prune)
                 logger.info(f"Marked {expired_count} expired opportunities during pipeline upkeep.")
 
                 self._last_run_summary = results

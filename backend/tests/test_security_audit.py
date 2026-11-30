@@ -254,3 +254,73 @@ def test_production_settings_require_strong_secret_and_restrictive_defaults(monk
         SECRET_KEY="a" * 32,
     )
     assert prod_settings.ENVIRONMENT == "production"
+
+
+def test_db_auth_rate_limiter_and_revoked_token_pruning(client):
+    from datetime import datetime, timedelta, timezone
+    from app.core.database import get_db
+    from app.main import app
+    from app.models.rate_limit import AuthRateLimit
+    from app.models.revoked_token import RevokedToken
+
+    # Simulate 25 failed login attempts from same forwarded IP
+    ip_headers = {"X-Forwarded-For": "203.0.113.42"}
+    for _ in range(25):
+        r = client.post(
+            "/api/auth/login",
+            json={"email": "nobody@example.com", "password": "wrongpassword"},
+            headers=ip_headers,
+        )
+        assert r.status_code == 401
+
+    # 26th attempt hits DB-backed 429 rate limit
+    blocked = client.post(
+        "/api/auth/login",
+        json={"email": "nobody@example.com", "password": "wrongpassword"},
+        headers=ip_headers,
+    )
+    assert blocked.status_code == 429
+    assert "Retry-After" in blocked.headers
+
+    # Expire the rate-limit window in DB and insert an expired RevokedToken
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        entry = db.get(AuthRateLimit, "auth:203.0.113.42")
+        assert entry is not None
+        entry.window_expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
+        db.add(
+            RevokedToken(
+                jti="expired-jti-123",
+                expires_at=datetime.now(timezone.utc) - timedelta(minutes=10),
+            )
+        )
+        db.commit()
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    # After window expiry, request is allowed again (returns 401, not 429)
+    allowed = client.post(
+        "/api/auth/login",
+        json={"email": "nobody@example.com", "password": "wrongpassword"},
+        headers=ip_headers,
+    )
+    assert allowed.status_code == 401
+
+    # Register & logout prunes expired RevokedToken rows
+    reg, _ = _register_user(client)
+    csrf = reg.json()["csrf_token"]
+    assert client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
+
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        assert db.get(RevokedToken, "expired-jti-123") is None
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
