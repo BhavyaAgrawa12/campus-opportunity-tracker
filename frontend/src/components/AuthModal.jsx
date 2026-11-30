@@ -11,10 +11,10 @@ export default function AuthModal({ isOpen, onClose }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [domain, setDomain] = useState('Web Development');
-  const [skills, setSkills] = useState('React, Python, FastAPI');
-  const [education] = useState('Poornima Group of Institutions');
-  const [location, setLocation] = useState('Jaipur');
+  const [domain, setDomain] = useState('');
+  const [skills, setSkills] = useState('');
+  const [education] = useState('');
+  const [location, setLocation] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,11 +44,11 @@ export default function AuthModal({ isOpen, onClose }) {
           name,
           email,
           password,
-          domain,
+          domain: domain || null,
           skills: skillsArray,
-          education,
-          location,
-          preferred_role: domain,
+          education: education || null,
+          location: location || null,
+          preferred_role: domain || null,
         });
       } else {
         await login(email, password);
@@ -166,6 +166,7 @@ export default function AuthModal({ isOpen, onClose }) {
                     onChange={(e) => setDomain(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary text-xs"
                   >
+                    <option value="">Select primary domain</option>
                     <option value="Computer Science & Engineering">Computer Science &amp; Engineering</option>
                     <option value="Software Development">Software Development</option>
                     <option value="Web Development">Web Development</option>

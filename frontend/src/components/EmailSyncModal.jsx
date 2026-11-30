@@ -17,8 +17,8 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
   // New account form
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
-    email: user?.email || '2023csbhavya14015@poornima.edu.in',
-    username: user?.email || '2023csbhavya14015@poornima.edu.in',
+    email: user?.email || '',
+    username: user?.email || '',
     password: '',
     provider: 'gmail',
     imap_server: 'imap.gmail.com',

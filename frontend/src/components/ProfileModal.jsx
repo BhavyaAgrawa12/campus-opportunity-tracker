@@ -19,7 +19,7 @@ export default function ProfileModal({ isOpen, onClose }) {
   const { user, updateProfile, logout } = useAuth();
 
   const [name, setName] = useState('');
-  const [domain, setDomain] = useState('Web Development');
+  const [domain, setDomain] = useState('');
   const [skills, setSkills] = useState('');
   const [education, setEducation] = useState('');
   const [location, setLocation] = useState('');
@@ -33,10 +33,10 @@ export default function ProfileModal({ isOpen, onClose }) {
   useEffect(() => {
     if (user) {
       setName(user.name || '');
-      setDomain(user.domain || 'Web Development');
+      setDomain(user.domain || '');
       setSkills(Array.isArray(user.skills) ? user.skills.join(', ') : '');
-      setEducation(user.education || 'Poornima Group of Institutions');
-      setLocation(user.location || 'Jaipur');
+      setEducation(user.education || '');
+      setLocation(user.location || '');
       setPreferredRole(user.preferred_role || user.domain || '');
       setRemotePreference(user.remote_preference ?? true);
       setError('');
