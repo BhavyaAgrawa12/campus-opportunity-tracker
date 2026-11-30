@@ -147,7 +147,7 @@ export default function App() {
       setOpportunities(res.items || []);
     } catch (err) {
       console.error('Failed to load opportunities:', err);
-      setError('Opportunities are temporarily unavailable. Try again in a moment.');
+      setError('Could not connect to backend server. Please verify the API is running and try again.');
     } finally {
       setLoading(false);
     }
@@ -305,7 +305,7 @@ export default function App() {
       }
       setApplications(updated);
       localStorage.setItem('cot_guest_apps', JSON.stringify(updated));
-      showToast(`Application moved to "${status || 'applied'}".`);
+      showToast(`Pipeline updated to "${status || 'applied'}".`);
       return;
     }
 
@@ -316,7 +316,7 @@ export default function App() {
         setApplications((prev) =>
           prev.map((a) => (a.id === existing.id ? { ...updated, opportunity: existing.opportunity } : a))
         );
-        showToast(`Application moved to "${status || existing.status}".`);
+        showToast(`Pipeline updated to "${status || existing.status}".`);
       } else {
         const created = await api.createApplication({
           opportunity_id: opportunityId,
@@ -520,7 +520,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenAdmin={user?.role === 'admin' ? () => setAdminModalOpen(true) : undefined}
+        onOpenAdmin={() => setAdminModalOpen(true)}
         onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -581,14 +581,7 @@ export default function App() {
           {/* VIEW 1: Radar & Opportunity Bento Feed */}
           {activeTab === 'radar' && (
             <div className="space-y-5 sm:space-y-6 w-full min-w-0">
-              <header className="space-y-1">
-                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
-                  Find your next opportunity
-                </h1>
-                <p className="text-body-md text-on-surface-variant">
-                  Browse internships, hackathons and jobs, and keep track of what you apply for.
-                </p>
-              </header>
+              {/* Prime Match Bento Hero */}
               {primeMatchOpportunity && (
                 <PrimeMatchHero
                   opportunity={primeMatchOpportunity}

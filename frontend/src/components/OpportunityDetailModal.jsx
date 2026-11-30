@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { safeHttpUrl } from '../utils/url';
 
 const STATUS_OPTIONS = [
-  { value: 'saved', label: 'Saved' },
+  { value: 'saved', label: 'Saved / Radar' },
   { value: 'applied', label: 'Applied' },
   { value: 'shortlisted', label: 'Shortlisted' },
   { value: 'interview', label: 'Interview' },
@@ -94,7 +94,7 @@ export default function OpportunityDetailModal({
       if (onSaveApplication) {
         await onSaveApplication(id, currentStatus, notes);
       }
-      setSuccessMessage('Application status updated.');
+      setSuccessMessage('Pipeline status updated.');
       setTimeout(() => setSuccessMessage(''), 2500);
     } catch (err) {
       console.error('Failed to save application status:', err);
@@ -296,7 +296,7 @@ export default function OpportunityDetailModal({
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <span className="font-mono-micro text-mono-micro text-primary font-bold uppercase tracking-wider flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[16px]">view_kanban</span>
-              <span>Application status</span>
+              <span>Application Pipeline Status</span>
             </span>
             {successMessage && (
               <span className="font-mono-micro text-mono-micro text-tertiary">
@@ -371,7 +371,7 @@ export default function OpportunityDetailModal({
               <span className="material-symbols-outlined text-[17px]">
                 {isSaved ? 'bookmark_added' : 'bookmark'}
               </span>
-              <span>{isSaved ? 'Saved' : 'Save opportunity'}</span>
+              <span>{isSaved ? 'Saved in Cockpit' : 'Save to Radar'}</span>
             </button>
 
             {user?.role === 'admin' && (

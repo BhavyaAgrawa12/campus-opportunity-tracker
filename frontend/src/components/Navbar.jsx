@@ -46,13 +46,17 @@ export default function Navbar({
             </div>
             <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
               <span className="font-headline-md text-[15px] sm:text-headline-md tracking-tight font-bold text-on-surface truncate">
-                Campus Tracker
+                RADAR
+                <span className="text-primary font-mono text-[13px] sm:text-[14px] hidden sm:inline"> // OP-TRACK</span>
+              </span>
+              <span className="hidden sm:inline-block font-mono-micro text-mono-micro px-1.5 py-0.5 rounded bg-surface-container-high text-primary tracking-widest border border-hairline flex-shrink-0">
+                v2.4
               </span>
             </div>
           </button>
 
           {/* Quick desktop links */}
-          <nav aria-label="Primary navigation" className="hidden md:flex lg:hidden items-center gap-3 ml-2 lg:ml-4 flex-shrink-0">
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-3 lg:gap-6 ml-2 lg:ml-4 flex-shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('radar')}
@@ -62,7 +66,7 @@ export default function Navbar({
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Browse
+              Stream
             </button>
             <button
               type="button"
@@ -73,7 +77,7 @@ export default function Navbar({
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Applications {applicationsCount > 0 && `(${applicationsCount})`}
+              Pipeline {applicationsCount > 0 && `(${applicationsCount})`}
             </button>
             <button
               type="button"
@@ -95,7 +99,7 @@ export default function Navbar({
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Sources
+              Topology
             </button>
           </nav>
         </div>
@@ -110,7 +114,7 @@ export default function Navbar({
             </span>
             <span className="font-mono-micro text-mono-micro text-on-surface-variant">
               <span className="text-secondary font-semibold">
-                {user ? `${matchCount} Matches` : 'Browsing'}
+                {user ? `${matchCount} Matches` : 'Live Radar'}
               </span>
               <span className="text-on-surface-variant/60 mx-1.5">•</span>
               <span className="text-primary font-semibold">{urgentCount} Closing</span>

@@ -22,7 +22,7 @@ services:
       - key: RESTRICT_FEED_WRITES
         value: "true"
       - key: CORS_ORIGINS
-        sync: false
+        value: '["https://campus-opportunity-tracker.vercel.app"]'
 
 databases:
   - name: campus-opportunity-db
