@@ -13,7 +13,12 @@ class Settings(BaseSettings):
     FERNET_KEY: str = ""
     MAILBOX_ENABLED: bool = True
     RESTRICT_FEED_WRITES: bool = False
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://campus-opportunity-tracker-r27w6089e.vercel.app",
+        "https://campus-opportunity-tracker.vercel.app",
+    ]
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
