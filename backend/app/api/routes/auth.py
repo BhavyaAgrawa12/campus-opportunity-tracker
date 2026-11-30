@@ -39,7 +39,7 @@ def register(payload: UserCreate, request: Request, db: DbDep) -> Token:
     _check_auth_rate_limit(request)
     if len(payload.password.encode("utf-8")) > 72:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Password must be at most 72 bytes.",
         )
     existing = db.scalar(select(User).where(User.email == payload.email.lower()))

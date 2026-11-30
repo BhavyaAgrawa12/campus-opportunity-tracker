@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./cot.db"
     REDIS_URL: str = "redis://localhost:6379/0"
     FERNET_KEY: str = ""
+    MAILBOX_ENABLED: bool = True
+    RESTRICT_FEED_WRITES: bool = False
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

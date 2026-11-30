@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, cast, func, or_, select, String
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import settings
 from app.api.deps import CurrentUser, DbDep
 from app.models.enums import (
     OpportunityCategory,
@@ -287,6 +288,8 @@ def get_opportunity(opportunity_id: UUID, db: DbDep) -> Opportunity:
 def create_opportunity(
     payload: OpportunityCreate, db: DbDep, current_user: CurrentUser
 ) -> Opportunity:
+    if settings.RESTRICT_FEED_WRITES:
+        _require_admin_or_coordinator(current_user)
     opp = Opportunity(**payload.model_dump())
     db.add(opp)
     db.commit()

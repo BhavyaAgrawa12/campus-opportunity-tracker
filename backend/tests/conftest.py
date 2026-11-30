@@ -1,6 +1,9 @@
 import os
 
+from cryptography.fernet import Fernet
+
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["FERNET_KEY"] = Fernet.generate_key().decode()
 
 import pytest
 from fastapi.testclient import TestClient

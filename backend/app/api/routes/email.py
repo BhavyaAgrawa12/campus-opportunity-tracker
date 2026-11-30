@@ -104,7 +104,7 @@ def create_email_account(
         validate_imap_target(account_in.imap_server, account_in.imap_port)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
 
@@ -251,7 +251,7 @@ def ingest_raw_email(
 
     if not draft:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Unable to extract an opportunity from the provided email content.",
         )
 
