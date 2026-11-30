@@ -1,5 +1,8 @@
 # Campus Opportunity Tracker
 
+[![Open the live dashboard](https://img.shields.io/badge/Live_dashboard-Vercel-18181b?style=for-the-badge&logo=vercel)](https://campus-opportunity-tracker.vercel.app)
+[![Browse the API docs](https://img.shields.io/badge/API_docs-FastAPI-007e72?style=for-the-badge&logo=fastapi)](https://campus-opportunity-api.onrender.com/docs)
+
 A minor project by Bhavya Agrawal. I built it to bring internships, jobs, hackathons and application deadlines into one place instead of keeping them in different tabs and spreadsheets.
 
 ## What you can do
@@ -9,6 +12,14 @@ A minor project by Bhavya Agrawal. I built it to bring internships, jobs, hackat
 - Sign in to keep your list across devices. Guests can save and track listings in the current browser.
 - Add skills and a preferred role to get profile-based matches and in-app reminders.
 - See which public sources feed the dashboard and when they last ran.
+
+## Demo walkthrough
+
+1. Open the [dashboard](https://campus-opportunity-tracker.vercel.app) and choose a category or search by role, company or skill.
+2. Open a listing to check the deadline and follow its original application link.
+3. Bookmark a listing, then use the application tracker to update its status as you hear back.
+
+The API can take a moment to wake up on Render's free plan.
 
 ## Run it locally
 
@@ -35,6 +46,14 @@ For PostgreSQL, copy [the backend environment example](backend/.env.example) to 
 
 ## How it works
 
+```mermaid
+flowchart LR
+    Sources[Public opportunity sources] --> Pipeline[Import and deduplicate]
+    Pipeline --> DB[(PostgreSQL)]
+    DB <--> API[FastAPI on Render]
+    API <--> UI[React on Vercel]
+```
+
 Source adapters collect listings. A shared Python pipeline cleans them, groups duplicates and stores the results. FastAPI serves public listings and authenticated student data. The React dashboard uses Vite and Tailwind CSS.
 
 | Directory | Contents |
@@ -48,6 +67,6 @@ The [project requirements](PRD.md) describe the original scope. [Project progres
 
 ## Deployment
 
-[Render](render.yaml) runs FastAPI and PostgreSQL. Set `CORS_ORIGINS` to a JSON array containing the production Vercel URL, without a trailing slash. On [Vercel](vercel.json), set `VITE_API_ORIGIN` to the Render service origin and `VITE_MAILBOX_ENABLED=false` before building. The public deployment disables mailbox ingestion because imported listings go into the shared opportunity feed.
+[Render](render.yaml) runs FastAPI and PostgreSQL. The Blueprint allows the production Vercel origin. If you deploy a copy, update `CORS_ORIGINS` to a JSON array with your own frontend origin, without a trailing slash. On [Vercel](vercel.json), set `VITE_API_ORIGIN` to the Render service origin and `VITE_MAILBOX_ENABLED=false` before building. The public deployment disables mailbox ingestion because imported listings go into the shared opportunity feed.
 
 Run backend checks with `python -m pytest -q` from `backend`. Build the frontend with `npm run build` from `frontend`.
