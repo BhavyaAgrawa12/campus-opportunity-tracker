@@ -35,7 +35,22 @@ async function request(endpoint, options = {}) {
     let errorDetail = 'Request failed';
     try {
       const errJson = await response.json();
-      errorDetail = errJson.detail || errorDetail;
+      if (Array.isArray(errJson?.detail)) {
+        errorDetail = errJson.detail
+          .map((item) => {
+            if (typeof item === 'string') return item;
+            const field = Array.isArray(item?.loc)
+              ? item.loc.filter((part) => part !== 'body').join('.')
+              : '';
+            const msg = item?.msg || JSON.stringify(item);
+            return field ? `${field}: ${msg}` : msg;
+          })
+          .join('; ');
+      } else if (typeof errJson?.detail === 'string') {
+        errorDetail = errJson.detail;
+      } else if (errJson?.detail && typeof errJson.detail === 'object') {
+        errorDetail = errJson.detail.msg || JSON.stringify(errJson.detail);
+      }
     } catch {
       // response wasn't JSON
     }

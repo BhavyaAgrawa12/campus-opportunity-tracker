@@ -146,9 +146,10 @@ export default function AuthModal({ isOpen, onClose }) {
               id="auth-password"
               type="password"
               required
+              minLength={isRegister ? 8 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder={isRegister ? 'At least 8 characters' : '••••••••'}
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
             />
           </div>
