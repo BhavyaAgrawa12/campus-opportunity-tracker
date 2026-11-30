@@ -72,3 +72,5 @@ Thumbs.db
 .agy-screenshot.png
 # Skills / agent config (not part of project source)
 .agents/
+
+.vercel/
