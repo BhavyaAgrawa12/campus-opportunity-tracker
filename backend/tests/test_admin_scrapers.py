@@ -1,19 +1,37 @@
 from __future__ import annotations
 from uuid import uuid4
 
+from sqlalchemy import select
 
-def _register(client, role="admin"):
+from app.core.database import get_db
+from app.main import app
+from app.models.enums import UserRole
+from app.models.user import User
+
+
+def _register(client, role="student"):
     email = f"user.{uuid4().hex[:8]}@learn-poornima.in"
     resp = client.post(
         "/api/auth/register",
         json={
-            "name": "Admin User",
+            "name": "Test User",
             "email": email,
             "password": "secret123!",
-            "role": role,
         },
     )
     assert resp.status_code == 201, resp.text
+    if role == "admin":
+        db_gen = app.dependency_overrides[get_db]()
+        db = next(db_gen)
+        try:
+            user = db.scalar(select(User).where(User.email == email))
+            user.role = UserRole.admin
+            db.commit()
+        finally:
+            try:
+                next(db_gen)
+            except StopIteration:
+                pass
     return resp.json()["access_token"]
 
 

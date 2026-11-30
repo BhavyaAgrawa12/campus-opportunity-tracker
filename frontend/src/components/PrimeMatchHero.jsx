@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeHttpUrl } from '../utils/url';
 
 export default function PrimeMatchHero({
   opportunity,
@@ -6,7 +7,6 @@ export default function PrimeMatchHero({
   isSaved,
   onToggleSave,
   applicationStatus,
-  onUpdateStatus,
 }) {
   if (!opportunity) return null;
 
@@ -20,7 +20,6 @@ export default function PrimeMatchHero({
     skills = [],
     is_paid,
     prize,
-    team_size,
     mode,
     source,
     application_url,
@@ -44,62 +43,68 @@ export default function PrimeMatchHero({
     ? 'Stipend / Paid'
     : 'Unpaid / Open';
 
-  // SVG stroke-dasharray calculation for radius 15.9155 (circumference ~ 100)
   const scorePercent = Math.max(10, Math.min(99, matchScore || 85));
 
   return (
-    <div className="rounded-xl bg-surface-container-low border border-hairline p-4 sm:p-5 lg:p-7 relative overflow-hidden flex flex-col justify-between shadow-bento-card w-full max-w-full">
+    <div className="rounded-xl bg-surface-container-low border border-hairline p-4 sm:p-5 lg:p-7 relative overflow-hidden flex flex-col justify-between shadow-bento-card w-full max-w-full min-w-0">
       {/* Corner Atmosphere Radial Flare */}
       <div className="absolute -right-16 -top-16 w-48 sm:w-64 h-48 sm:h-64 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Upper Row: Subtitle Overline & Match Ring */}
-      <div className="flex flex-col sm:flex-row items-start justify-between gap-3 sm:gap-4 z-10">
-        <div className="flex flex-col gap-1 max-w-2xl min-w-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <span className="px-2 py-0.5 rounded bg-surface-container-high text-secondary font-mono-micro text-mono-micro uppercase tracking-wider font-semibold border border-hairline text-[10px] sm:text-mono-micro">
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-3 sm:gap-4 z-10 w-full min-w-0">
+        <div className="flex flex-col gap-1 w-full sm:flex-1 max-w-2xl min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
+            <span className="px-2 py-0.5 rounded bg-surface-container-high text-secondary font-mono-micro uppercase tracking-wider font-semibold border border-hairline text-[10px] sm:text-mono-micro">
               PRIME MATCH // OP-{id ? String(id).slice(0, 4) : '01'}
             </span>
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant text-[10px] sm:text-mono-micro">
+            <span className="font-mono-micro text-on-surface-variant text-[10px] sm:text-mono-micro truncate max-w-[140px]">
               SRC: {source ? source.toUpperCase() : 'VERIFIED'}
             </span>
-            <span className="font-mono-micro text-mono-micro px-1.5 py-0.2 rounded bg-tertiary-container/20 text-tertiary text-[10px] sm:text-mono-micro">
+            <span className="font-mono-micro px-1.5 py-0.5 rounded bg-tertiary-container/20 text-tertiary text-[10px] sm:text-mono-micro">
               TOP RANKED
             </span>
           </div>
 
-          <h2
+          <button
+            type="button"
             onClick={() => onSelect(opportunity)}
-            className="font-headline-lg text-body-lg sm:text-headline-lg text-on-surface font-bold tracking-tight mt-1 hover:text-primary transition cursor-pointer break-words leading-snug"
+            className="text-left mt-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary min-w-0 w-full"
           >
-            {title}
-          </h2>
+            <h2 className="font-headline-lg text-body-lg sm:text-headline-lg text-on-surface font-bold tracking-tight hover:text-primary transition cursor-pointer wrap-anywhere leading-snug">
+              {title}
+            </h2>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 mt-1 text-on-surface-variant font-body-sm text-xs sm:text-body-sm">
-            <span className="flex items-center gap-1 text-on-surface font-medium truncate">
-              <span className="material-symbols-outlined text-[15px] sm:text-[17px] text-secondary">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-on-surface-variant font-body-sm text-xs sm:text-body-sm min-w-0 w-full">
+            <span className="flex items-center gap-1 text-on-surface font-medium min-w-0 max-w-full">
+              <span className="material-symbols-outlined text-[15px] sm:text-[17px] text-secondary flex-shrink-0">
                 corporate_fare
               </span>
-              {organization}
+              <span className="truncate">{organization}</span>
             </span>
-            <span className="text-outline">•</span>
-            <span className="flex items-center gap-1 truncate">
-              <span className="material-symbols-outlined text-[15px] sm:text-[16px] text-outline">
+            <span className="text-on-surface-variant/60" aria-hidden="true">•</span>
+            <span className="flex items-center gap-1 min-w-0 max-w-full">
+              <span className="material-symbols-outlined text-[15px] sm:text-[16px] text-on-surface-variant flex-shrink-0">
                 pin_drop
               </span>
-              {location || 'Remote'}
+              <span className="truncate">{location || 'Remote'}</span>
             </span>
             {deadline && (
               <>
-                <span className="text-outline">•</span>
-                <span className="flex items-center gap-1 text-primary font-mono-micro text-[11px] sm:text-mono-micro">
+                <span className="text-on-surface-variant/60" aria-hidden="true">•</span>
+                <span className="flex items-center gap-1 text-primary font-mono-micro text-[11px] sm:text-mono-micro flex-shrink-0">
                   <span className="material-symbols-outlined text-[15px]">
                     event
                   </span>
-                  {daysRemaining !== null
-                    ? daysRemaining > 0
-                      ? `${daysRemaining}d left`
-                      : 'Today'
-                    : deadline}
+                  <span>
+                    {daysRemaining !== null
+                      ? daysRemaining > 0
+                        ? `${daysRemaining}d left`
+                        : daysRemaining === 0
+                        ? 'Today'
+                        : 'Closed'
+                      : deadline}
+                  </span>
                 </span>
               </>
             )}
@@ -109,8 +114,7 @@ export default function PrimeMatchHero({
         {/* Match Radial Gauge (Inline SVG) */}
         <div className="flex items-center sm:flex-col bg-surface-container-high/60 backdrop-blur-md p-2 sm:p-3 rounded-xl border border-hairline flex-shrink-0 gap-2 sm:gap-0 self-start sm:self-center">
           <div className="relative w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center flex-shrink-0">
-            <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 36 36">
-              {/* Background Track */}
+            <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 36 36" aria-hidden="true">
               <path
                 className="text-surface-container-highest"
                 d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
@@ -118,7 +122,6 @@ export default function PrimeMatchHero({
                 stroke="currentColor"
                 strokeWidth="3"
               />
-              {/* Filled Arc */}
               <path
                 className="text-secondary"
                 d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
@@ -145,16 +148,16 @@ export default function PrimeMatchHero({
       </div>
 
       {/* Mid Spec Strip: High-Density Meta & Stipend */}
-      <div className="my-3 sm:my-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 z-10 w-full">
-        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0">
+      <div className="my-3 sm:my-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 z-10 w-full min-w-0">
+        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0 overflow-hidden">
           <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
             COMP / PRIZE
           </span>
-          <span className="font-mono-code text-xs sm:text-mono-code text-on-surface font-semibold text-secondary truncate">
+          <span className="font-mono-code text-xs sm:text-mono-code text-secondary font-semibold truncate">
             {compensationText}
           </span>
         </div>
-        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0">
+        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0 overflow-hidden">
           <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
             CATEGORY
           </span>
@@ -162,7 +165,7 @@ export default function PrimeMatchHero({
             {category}
           </span>
         </div>
-        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0">
+        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0 overflow-hidden">
           <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
             LOGISTICS
           </span>
@@ -170,7 +173,7 @@ export default function PrimeMatchHero({
             {mode || (location?.toLowerCase().includes('remote') ? 'Remote' : 'On-Site')}
           </span>
         </div>
-        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0">
+        <div className="p-2 sm:p-2.5 rounded-lg bg-surface-container border border-hairline flex flex-col min-w-0 overflow-hidden">
           <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
             PIPELINE
           </span>
@@ -182,8 +185,8 @@ export default function PrimeMatchHero({
 
       {/* Skills Chips */}
       {skills && skills.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mb-3 sm:mb-4 z-10 w-full overflow-hidden">
-          <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 mb-3 sm:mb-4 z-10 w-full min-w-0 overflow-hidden">
+          <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant mr-0.5 flex-shrink-0">
             SKILLS:
           </span>
           {skills.slice(0, 4).map((skill, i) => {
@@ -193,7 +196,7 @@ export default function PrimeMatchHero({
             return (
               <span
                 key={i}
-                className={`font-mono-micro text-[10px] sm:text-mono-micro px-1.5 sm:px-2 py-0.5 rounded border transition truncate max-w-[120px] ${
+                className={`font-mono-micro text-[10px] sm:text-mono-micro px-1.5 sm:px-2 py-0.5 rounded border transition truncate max-w-[140px] ${
                   isMatched
                     ? 'bg-secondary-container/15 text-secondary border-secondary/30'
                     : 'bg-surface-container-high text-on-surface-variant border-hairline'
@@ -204,7 +207,7 @@ export default function PrimeMatchHero({
             );
           })}
           {skills.length > 4 && (
-            <span className="font-mono-micro text-[10px] text-outline">
+            <span className="font-mono-micro text-[10px] text-on-surface-variant">
               +{skills.length - 4}
             </span>
           )}
@@ -212,11 +215,12 @@ export default function PrimeMatchHero({
       )}
 
       {/* Action Footer Button Group */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-hairline z-10 w-full">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-hairline z-10 w-full min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
+            type="button"
             onClick={() => onSelect(opportunity)}
-            className="flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-xs sm:text-body-sm font-medium"
+            className="flex items-center gap-1 sm:gap-1.5 min-h-9 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-xs sm:text-body-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span className="material-symbols-outlined text-[15px] sm:text-[17px] text-secondary">
               visibility
@@ -225,8 +229,9 @@ export default function PrimeMatchHero({
           </button>
 
           <button
+            type="button"
             onClick={() => onToggleSave(opportunity)}
-            className={`flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-3 sm:py-2 rounded-lg border border-hairline transition text-xs sm:text-body-sm ${
+            className={`flex items-center gap-1 sm:gap-1.5 min-h-9 px-3 py-1.5 sm:px-3 sm:py-2 rounded-lg border border-hairline transition text-xs sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
               isSaved
                 ? 'bg-secondary-container/20 text-secondary border-secondary/40'
                 : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface'
@@ -241,10 +246,14 @@ export default function PrimeMatchHero({
 
         <div className="flex items-center gap-2">
           <a
-            href={application_url || opportunity.source_url || `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`}
+            href={
+              safeHttpUrl(application_url) ||
+              safeHttpUrl(opportunity.source_url) ||
+              `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`
+            }
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 sm:gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-primary-container text-on-primary font-semibold text-xs sm:text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary"
+            className="flex items-center gap-1 sm:gap-1.5 min-h-9 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-primary-container text-on-primary font-semibold text-xs sm:text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span>Apply</span>
             <span className="material-symbols-outlined text-[15px] sm:text-[16px]">

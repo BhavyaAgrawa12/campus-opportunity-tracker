@@ -1,9 +1,22 @@
 from datetime import date, datetime
+from urllib.parse import urlparse
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import OpportunityCategory, OpportunityStatus
+
+
+def _validate_http_url(val: str | None) -> str | None:
+    if val is None:
+        return None
+    cleaned = val.strip()
+    if not cleaned:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError("URL must use http:// or https:// scheme")
+    return cleaned
 
 
 class OpportunityCreate(BaseModel):
@@ -28,6 +41,11 @@ class OpportunityCreate(BaseModel):
     posted_at: datetime | None = None
     status: OpportunityStatus = OpportunityStatus.active
 
+    @field_validator("source_url", "application_url")
+    @classmethod
+    def check_urls(cls, v: str | None) -> str | None:
+        return _validate_http_url(v)
+
 
 class OpportunityUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
@@ -50,6 +68,11 @@ class OpportunityUpdate(BaseModel):
     application_url: str | None = Field(default=None, max_length=500)
     posted_at: datetime | None = None
     status: OpportunityStatus | None = None
+
+    @field_validator("source_url", "application_url")
+    @classmethod
+    def check_urls(cls, v: str | None) -> str | None:
+        return _validate_http_url(v)
 
 
 class OpportunityRead(BaseModel):

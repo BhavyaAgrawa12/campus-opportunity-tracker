@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeHttpUrl } from '../utils/url';
 
 const CATEGORY_COLORS = {
   hackathon: 'bg-purple-950/40 text-purple-300 border-purple-800/40',
@@ -31,7 +32,6 @@ export default function OpportunityCard({
   matchedSkills = [],
 }) {
   const {
-    id,
     title,
     organization,
     category,
@@ -40,7 +40,6 @@ export default function OpportunityCard({
     skills = [],
     is_paid,
     prize,
-    mode,
     source,
     application_url,
   } = opportunity;
@@ -67,19 +66,19 @@ export default function OpportunityCard({
   const categoryStyle = CATEGORY_COLORS[category] || CATEGORY_COLORS.default;
 
   return (
-    <div className="group relative bg-surface-container-low hover:bg-surface-container rounded-xl border border-hairline hover:border-hairline/80 p-3.5 sm:p-5 shadow-sm hover:shadow-bento-card transition-all duration-200 flex flex-col justify-between w-full max-w-full overflow-hidden">
-      <div>
+    <article className="group relative bg-surface-container-low hover:bg-surface-container rounded-xl border border-hairline hover:border-hairline/80 p-3.5 sm:p-5 shadow-sm hover:shadow-bento-card transition-all duration-200 flex flex-col justify-between w-full max-w-full min-w-0 overflow-hidden">
+      <div className="min-w-0 w-full">
         {/* Top Header: Source, Category, Match Score & Bookmark */}
-        <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
-          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+        <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
             <span
-              className={`px-2 py-0.5 text-mono-micro font-mono-micro rounded border capitalize font-semibold ${categoryStyle}`}
+              className={`px-2 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded border capitalize font-semibold flex-shrink-0 ${categoryStyle}`}
             >
               {category}
             </span>
 
             {source && (
-              <span className="px-1.5 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded bg-surface-container-high text-on-surface-variant border border-hairline uppercase truncate max-w-[90px]">
+              <span className="px-1.5 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded bg-surface-container-high text-on-surface-variant border border-hairline uppercase truncate max-w-[100px]">
                 {source}
               </span>
             )}
@@ -92,7 +91,7 @@ export default function OpportunityCard({
             )}
 
             {isPast && (
-              <span className="px-1.5 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded bg-surface-container-highest text-outline flex-shrink-0">
+              <span className="px-1.5 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded bg-surface-container-highest text-on-surface-variant border border-hairline flex-shrink-0">
                 Expired
               </span>
             )}
@@ -112,11 +111,14 @@ export default function OpportunityCard({
             )}
 
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleSave(opportunity);
               }}
-              className={`p-1.5 rounded-lg border transition flex-shrink-0 ${
+              aria-label={isSaved ? `Remove ${title} from saved` : `Save ${title}`}
+              aria-pressed={isSaved}
+              className={`min-h-8 min-w-8 p-1.5 rounded-lg border transition flex-shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                 isSaved
                   ? 'bg-secondary-container/20 text-secondary border-secondary/40'
                   : 'bg-surface-container-high border-hairline text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
@@ -131,42 +133,51 @@ export default function OpportunityCard({
         </div>
 
         {/* Title & Organization */}
-        <div
+        <button
+          type="button"
           onClick={() => onSelect(opportunity)}
-          className="cursor-pointer group/title"
+          className="cursor-pointer group/title w-full text-left min-w-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
         >
-          <h3 className="font-headline-md text-sm sm:text-headline-md font-bold text-on-surface group-hover/title:text-primary transition line-clamp-2 leading-snug break-words">
+          <h3 className="font-headline-md text-sm sm:text-headline-md font-bold text-on-surface group-hover/title:text-primary transition line-clamp-2 leading-snug wrap-anywhere">
             {title}
           </h3>
-          <div className="flex items-center gap-1.5 text-on-surface-variant text-xs sm:text-body-sm mt-1 truncate">
+          <div className="flex items-center gap-1.5 text-on-surface-variant text-xs sm:text-body-sm mt-1 min-w-0 w-full">
             <span className="material-symbols-outlined text-[14px] sm:text-[15px] text-secondary flex-shrink-0">
               corporate_fare
             </span>
-            <span className="font-medium text-on-surface truncate">
+            <span className="font-medium text-on-surface truncate min-w-0">
               {organization}
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Location, Mode & Compensation Spec Row */}
-        <div className="grid grid-cols-2 gap-2 my-3 p-2 rounded-lg bg-surface-container border border-hairline text-body-sm">
-          <div className="flex flex-col">
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase">
+        <div className="grid grid-cols-2 gap-2 my-3 p-2 rounded-lg bg-surface-container border border-hairline text-body-sm min-w-0 w-full">
+          <div className="flex flex-col min-w-0 overflow-hidden">
+            <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
               Location
             </span>
-            <span className="font-body-sm text-on-surface truncate font-medium flex items-center gap-1 mt-0.5">
-              <span className="material-symbols-outlined text-[14px] text-outline">
+            <div className="flex items-center gap-1 mt-0.5 min-w-0">
+              <span className="material-symbols-outlined text-[14px] text-on-surface-variant flex-shrink-0">
                 pin_drop
               </span>
-              {location || 'Remote / Hybrid'}
-            </span>
+              <span
+                className="font-body-sm text-xs sm:text-body-sm text-on-surface truncate font-medium min-w-0"
+                title={location || 'Remote / Hybrid'}
+              >
+                {location || 'Remote / Hybrid'}
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-col">
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase">
+          <div className="flex flex-col min-w-0 overflow-hidden">
+            <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant uppercase truncate">
               Comp / Value
             </span>
-            <span className="font-mono-code text-mono-code text-secondary font-semibold truncate mt-0.5">
+            <span
+              className="font-mono-code text-xs sm:text-mono-code text-secondary font-semibold truncate block mt-0.5 min-w-0"
+              title={prize ? prize : is_paid ? 'Paid' : 'Open / Unpaid'}
+            >
               {prize ? prize : is_paid ? 'Paid' : 'Open / Unpaid'}
             </span>
           </div>
@@ -174,7 +185,7 @@ export default function OpportunityCard({
 
         {/* Skills Chips */}
         {skills && skills.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
+          <div className="flex flex-wrap gap-1 mb-3 min-w-0 w-full overflow-hidden">
             {skills.slice(0, 4).map((skill, index) => {
               const isMatch = (matchedSkills || []).some(
                 (ms) => ms.toLowerCase() === skill.toLowerCase()
@@ -182,7 +193,7 @@ export default function OpportunityCard({
               return (
                 <span
                   key={index}
-                  className={`px-2 py-0.5 text-mono-micro font-mono-micro rounded border transition ${
+                  className={`px-2 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro rounded border transition truncate max-w-[160px] ${
                     isMatch
                       ? 'bg-secondary-container/20 text-secondary border-secondary/40 font-semibold'
                       : 'bg-surface-container-high text-on-surface-variant border-hairline'
@@ -193,7 +204,7 @@ export default function OpportunityCard({
               );
             })}
             {skills.length > 4 && (
-              <span className="px-1.5 py-0.5 text-mono-micro font-mono-micro text-outline">
+              <span className="px-1.5 py-0.5 text-[10px] sm:text-mono-micro font-mono-micro text-on-surface-variant">
                 +{skills.length - 4}
               </span>
             )}
@@ -202,22 +213,23 @@ export default function OpportunityCard({
       </div>
 
       {/* Footer: Pipeline Status Selector & Direct Action */}
-      <div className="pt-3 border-t border-hairline flex items-center justify-between gap-2">
+      <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
         {/* Quick Pipeline Status Dropdown */}
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase hidden sm:inline">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase hidden sm:inline flex-shrink-0">
             Status:
           </span>
           <select
+            aria-label={`Pipeline status for ${title}`}
             value={applicationStatus || ''}
             onChange={(e) => {
               e.stopPropagation();
-              if (onUpdateStatus) {
+              if (onUpdateStatus && e.target.value) {
                 onUpdateStatus(opportunity.id, e.target.value);
               }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="text-mono-micro font-mono-micro py-1 px-2 bg-surface-container-high border border-hairline rounded-md text-on-surface focus:outline-none focus:border-secondary cursor-pointer capitalize"
+            className="text-[11px] sm:text-mono-micro font-mono-micro py-1.5 px-2 bg-surface-container-high border border-hairline rounded-md text-on-surface focus:outline-none focus:border-secondary cursor-pointer capitalize min-w-0 max-w-full"
           >
             <option value="" className="bg-surface-container text-on-surface-variant">
               Pipeline...
@@ -234,20 +246,26 @@ export default function OpportunityCard({
           </select>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           <button
+            type="button"
             onClick={() => onSelect(opportunity)}
-            className="px-2.5 py-1 rounded-md bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-body-sm font-medium border border-hairline transition"
+            className="min-h-8 px-2.5 py-1 rounded-md bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs sm:text-body-sm font-medium border border-hairline transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             Details
           </button>
 
           <a
-            href={application_url || opportunity.source_url || `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`}
+            href={
+              safeHttpUrl(application_url) ||
+              safeHttpUrl(opportunity.source_url) ||
+              `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`
+            }
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="p-1 rounded-md bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-secondary border border-hairline transition"
+            aria-label={`Open application portal for ${title}`}
+            className="min-h-8 min-w-8 p-1.5 rounded-md bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-secondary border border-hairline transition flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             title="Open application portal"
           >
             <span className="material-symbols-outlined text-[16px] block">
@@ -256,6 +274,6 @@ export default function OpportunityCard({
           </a>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 const DOMAIN_OPTIONS = [
+  'Computer Science & Engineering',
+  'Software Development',
   'Web Development',
   'Frontend Development',
   'Backend Development',
@@ -14,7 +16,7 @@ const DOMAIN_OPTIONS = [
 ];
 
 export default function ProfileModal({ isOpen, onClose }) {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
 
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('Web Development');
@@ -41,6 +43,15 @@ export default function ProfileModal({ isOpen, onClose }) {
       setSuccess('');
     }
   }, [user, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !user) return null;
 
@@ -78,53 +89,70 @@ export default function ProfileModal({ isOpen, onClose }) {
     }
   };
 
+  const handleLogout = () => {
+    logout();
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-surface-container-low border border-hairline rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative animate-in fade-in zoom-in duration-150">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface-container-low border border-hairline rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto overflow-x-hidden"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-hairline">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-secondary-container/20 border border-secondary/30 text-secondary flex items-center justify-center">
+        <div className="flex items-start sm:items-center justify-between gap-3 pb-4 border-b border-hairline min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-secondary-container/20 border border-secondary/30 text-secondary flex items-center justify-center flex-shrink-0">
               <span className="material-symbols-outlined text-[20px]">psychology</span>
             </div>
-            <div>
-              <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
-                Student Profile & Match Matrix
+            <div className="min-w-0 flex-1">
+              <h2 id="profile-modal-title" className="font-headline-md text-base sm:text-headline-md font-bold text-on-surface wrap-anywhere">
+                Student Profile &amp; Match Matrix
               </h2>
-              <p className="font-mono-micro text-mono-micro text-outline">
-                PRD §FR-1: Powers Algorithmic Recommendations & Scoring
+              <p className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant wrap-anywhere">
+                PRD §FR-1: Powers Algorithmic Recommendations &amp; Scoring
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition"
+            aria-label="Close profile modal"
+            className="min-h-9 min-w-9 p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition flex-shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
         {error && (
-          <div className="mt-4 p-3 bg-error-container/20 border border-error/40 text-error rounded-xl text-body-sm">
+          <div role="alert" className="mt-4 p-3 bg-error-container/20 border border-error/40 text-error rounded-xl text-body-sm wrap-anywhere">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mt-4 p-3 bg-tertiary-container/20 border border-tertiary/40 text-tertiary rounded-xl text-body-sm flex items-center gap-2">
-            <span className="material-symbols-outlined text-[16px]">check_circle</span>
-            <span>{success}</span>
+          <div role="status" className="mt-4 p-3 bg-tertiary-container/20 border border-tertiary/40 text-tertiary rounded-xl text-body-sm flex items-start gap-2 min-w-0">
+            <span className="material-symbols-outlined text-[16px] flex-shrink-0 mt-0.5">check_circle</span>
+            <span className="wrap-anywhere min-w-0">{success}</span>
           </div>
         )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-body-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+            <div className="min-w-0">
+              <label htmlFor="profile-name" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 Full Name
               </label>
               <input
+                id="profile-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -133,14 +161,15 @@ export default function ProfileModal({ isOpen, onClose }) {
               />
             </div>
 
-            <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <div className="min-w-0">
+              <label htmlFor="profile-domain" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 Primary Domain / Specialization
               </label>
               <select
+                id="profile-domain"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary capitalize"
+                className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
               >
                 {DOMAIN_OPTIONS.map((d) => (
                   <option key={d} value={d} className="bg-surface-container">
@@ -152,27 +181,29 @@ export default function ProfileModal({ isOpen, onClose }) {
           </div>
 
           <div>
-            <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <label htmlFor="profile-skills" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
               Skills (comma-separated tags)
             </label>
             <input
+              id="profile-skills"
               type="text"
               value={skills}
               onChange={(e) => setSkills(e.target.value)}
               placeholder="e.g. Python, React, FastAPI, Docker, PyTorch"
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary font-mono-micro"
             />
-            <span className="font-mono-micro text-mono-micro text-outline mt-1 block">
-              Used to compute direct percentage overlap on job & hackathon cards.
+            <span className="font-mono-micro text-mono-micro text-on-surface-variant/80 mt-1 block">
+              Used to compute direct percentage overlap on job &amp; hackathon cards.
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+            <div className="min-w-0">
+              <label htmlFor="profile-education" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 College / Institution
               </label>
               <input
+                id="profile-education"
                 type="text"
                 value={education}
                 onChange={(e) => setEducation(e.target.value)}
@@ -180,11 +211,12 @@ export default function ProfileModal({ isOpen, onClose }) {
               />
             </div>
 
-            <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <div className="min-w-0">
+              <label htmlFor="profile-location" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 Base Location / City
               </label>
               <input
+                id="profile-location"
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
@@ -193,12 +225,13 @@ export default function ProfileModal({ isOpen, onClose }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+            <div className="min-w-0">
+              <label htmlFor="profile-role" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 Preferred Target Role
               </label>
               <input
+                id="profile-role"
                 type="text"
                 value={preferredRole}
                 onChange={(e) => setPreferredRole(e.target.value)}
@@ -207,36 +240,47 @@ export default function ProfileModal({ isOpen, onClose }) {
               />
             </div>
 
-            <div className="flex items-center pt-6">
+            <div className="flex items-center pt-1 sm:pt-6 min-w-0">
               <label className="flex items-center gap-2.5 cursor-pointer text-body-sm text-on-surface">
                 <input
                   type="checkbox"
                   checked={remotePreference}
                   onChange={(e) => setRemotePreference(e.target.checked)}
-                  className="rounded bg-surface-container border-hairline text-secondary focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 rounded bg-surface-container border-hairline text-secondary focus:ring-2 focus:ring-secondary cursor-pointer flex-shrink-0"
                 />
                 <span className="font-mono-micro text-mono-micro uppercase">
-                  Prioritize Remote & Hybrid Opportunities
+                  Prioritize Remote &amp; Hybrid
                 </span>
               </label>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-hairline flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition text-body-sm"
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container/20 hover:bg-error-container/30 text-error border border-error/30 transition text-body-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
             >
-              Cancel
+              <span className="material-symbols-outlined text-[16px]">logout</span>
+              <span>Sign Out</span>
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary"
-            >
-              {saving ? 'Updating Matrix...' : 'Save Profile'}
-            </button>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition text-body-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary disabled:opacity-60"
+              >
+                {saving ? 'Updating...' : 'Save Profile'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

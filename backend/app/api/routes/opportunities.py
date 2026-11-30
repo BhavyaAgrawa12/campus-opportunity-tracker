@@ -69,6 +69,113 @@ def get_opportunity_metrics(db: DbDep) -> dict:
     }
 
 
+def _apply_domain_filter(stmt, domain: str):
+    """Map profile domain labels cleanly to opportunity domains, titles, and skills."""
+    d_lower = domain.lower()
+    skills_str = cast(Opportunity.skills, String)
+
+    if "web" in d_lower or "frontend" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Web%"),
+                Opportunity.domain.ilike("%Frontend%"),
+                Opportunity.title.ilike("%frontend%"),
+                Opportunity.title.ilike("%full stack%"),
+                Opportunity.title.ilike("%fullstack%"),
+                Opportunity.title.ilike("%react%"),
+                Opportunity.title.ilike("%web%"),
+                skills_str.ilike("%react%"),
+                skills_str.ilike("%javascript%"),
+                skills_str.ilike("%typescript%"),
+            )
+        )
+    if "backend" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Backend%"),
+                Opportunity.domain.ilike("%Software%"),
+                Opportunity.title.ilike("%backend%"),
+                Opportunity.title.ilike("%api%"),
+                skills_str.ilike("%python%"),
+                skills_str.ilike("%golang%"),
+                skills_str.ilike("%java%"),
+            )
+        )
+    if "computer science" in d_lower or "software" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Software%"),
+                Opportunity.domain.ilike("%Engineering%"),
+                Opportunity.domain.ilike("%Web%"),
+                Opportunity.domain.ilike("%AI%"),
+                Opportunity.domain.ilike("%Cloud%"),
+                Opportunity.domain.ilike("%Data%"),
+                Opportunity.domain.ilike("%Security%"),
+            )
+        )
+    if "ai" in d_lower or "ml" in d_lower or "artificial intelligence" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%AI%"),
+                Opportunity.domain.ilike("%ML%"),
+                Opportunity.title.ilike("%machine learning%"),
+                skills_str.ilike("%ai%"),
+                skills_str.ilike("%pytorch%"),
+            )
+        )
+    if "data" in d_lower or "analytics" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Data%"),
+                Opportunity.domain.ilike("%AI%"),
+                Opportunity.title.ilike("%data%"),
+                Opportunity.title.ilike("%analyst%"),
+                skills_str.ilike("%sql%"),
+            )
+        )
+    if "cloud" in d_lower or "devops" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Cloud%"),
+                Opportunity.domain.ilike("%DevOps%"),
+                Opportunity.title.ilike("%cloud%"),
+                Opportunity.title.ilike("%devops%"),
+                Opportunity.title.ilike("%platform%"),
+                Opportunity.title.ilike("%infrastructure%"),
+                skills_str.ilike("%kubernetes%"),
+                skills_str.ilike("%aws%"),
+            )
+        )
+    if "security" in d_lower or "cyber" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Security%"),
+                Opportunity.title.ilike("%security%"),
+                skills_str.ilike("%security%"),
+            )
+        )
+    if "design" in d_lower or "ui/ux" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Design%"),
+                Opportunity.title.ilike("%Design%"),
+                Opportunity.title.ilike("%UI%"),
+                Opportunity.title.ilike("%UX%"),
+            )
+        )
+    if "mobile" in d_lower or "android" in d_lower or "ios" in d_lower:
+        return stmt.where(
+            or_(
+                Opportunity.domain.ilike("%Mobile%"),
+                Opportunity.title.ilike("%android%"),
+                Opportunity.title.ilike("%ios%"),
+                Opportunity.title.ilike("%mobile%"),
+                skills_str.ilike("%flutter%"),
+            )
+        )
+    return stmt.where(Opportunity.domain.ilike(f"%{domain}%"))
+
+
 @router.get("", response_model=OpportunityList)
 def list_opportunities(
     db: DbDep,
@@ -76,6 +183,7 @@ def list_opportunities(
     status_: OpportunityStatus | None = Query(default=None, alias="status"),
     status_filter: str = Query(default="live", pattern="^(live|expired|all)$"),
     domain: str | None = None,
+    source: str | None = None,
     location: str | None = None,
     q: str | None = Query(default=None, max_length=200),
     skills: list[str] | None = Query(default=None),
@@ -108,16 +216,10 @@ def list_opportunities(
 
     if category is not None:
         stmt = stmt.where(Opportunity.category == category)
+    if source:
+        stmt = stmt.where(Opportunity.source == source)
     if domain:
-        d_lower = domain.lower()
-        if d_lower in ("frontend", "web"):
-            stmt = stmt.where(or_(Opportunity.domain.ilike("%Web%"), Opportunity.domain.ilike("%Frontend%")))
-        elif d_lower in ("cloud", "devops"):
-            stmt = stmt.where(or_(Opportunity.domain.ilike("%Cloud%"), Opportunity.domain.ilike("%DevOps%")))
-        elif d_lower in ("ai", "ml", "ai/ml"):
-            stmt = stmt.where(or_(Opportunity.domain.ilike("%AI%"), Opportunity.domain.ilike("%ML%")))
-        else:
-            stmt = stmt.where(Opportunity.domain.ilike(f"%{domain}%"))
+        stmt = _apply_domain_filter(stmt, domain)
     if location:
         if location.lower() == "remote":
             stmt = stmt.where(or_(Opportunity.location.ilike("%remote%"), Opportunity.mode.ilike("%remote%")))

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthModal({ isOpen, onClose }) {
@@ -13,8 +13,18 @@ export default function AuthModal({ isOpen, onClose }) {
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('Web Development');
   const [skills, setSkills] = useState('React, Python, FastAPI');
-  const [education, setEducation] = useState('Poornima Group of Institutions');
+  const [education] = useState('Poornima Group of Institutions');
   const [location, setLocation] = useState('Jaipur');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -52,45 +62,57 @@ export default function AuthModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="relative w-full max-w-md bg-surface-container-low border border-hairline rounded-2xl shadow-2xl overflow-hidden">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md bg-surface-container-low border border-hairline rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-hairline">
-          <div>
-            <div className="flex items-center gap-2">
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-hairline min-w-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono-micro text-mono-micro px-1.5 py-0.5 rounded bg-surface-container-high text-primary tracking-widest border border-hairline">
                 RADAR // OP-TRACK
               </span>
-              <span className="font-mono-micro text-mono-micro text-outline">
+              <span className="font-mono-micro text-mono-micro text-on-surface-variant">
                 {isRegister ? 'New Student Registration' : 'Cockpit Access'}
               </span>
             </div>
-            <h3 className="font-headline-md text-headline-md font-bold text-on-surface mt-1">
+            <h3 id="auth-modal-title" className="font-headline-md text-base sm:text-headline-md font-bold text-on-surface mt-1 wrap-anywhere">
               {isRegister ? 'Initialize Pilot Profile' : 'Authenticate Credentials'}
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition"
+            aria-label="Close sign in dialog"
+            className="min-h-9 min-w-9 p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition flex-shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-body-sm">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 text-body-sm">
           {error && (
-            <div className="p-3 text-xs bg-error-container/20 border border-error/40 text-error rounded-xl">
+            <div role="alert" className="p-3 text-xs bg-error-container/20 border border-error/40 text-error rounded-xl wrap-anywhere">
               {error}
             </div>
           )}
 
           {isRegister && (
             <div>
-              <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+              <label htmlFor="auth-name" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                 Full Name
               </label>
               <input
+                id="auth-name"
                 type="text"
                 required
                 value={name}
@@ -102,10 +124,11 @@ export default function AuthModal({ isOpen, onClose }) {
           )}
 
           <div>
-            <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <label htmlFor="auth-email" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
               Student / Placement Email
             </label>
             <input
+              id="auth-email"
               type="email"
               required
               value={email}
@@ -116,10 +139,11 @@ export default function AuthModal({ isOpen, onClose }) {
           </div>
 
           <div>
-            <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <label htmlFor="auth-password" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
               Password
             </label>
             <input
+              id="auth-password"
               type="password"
               required
               value={password}
@@ -131,16 +155,19 @@ export default function AuthModal({ isOpen, onClose }) {
 
           {isRegister && (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                <div className="min-w-0">
+                  <label htmlFor="auth-domain" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                     Primary Domain
                   </label>
                   <select
+                    id="auth-domain"
                     value={domain}
                     onChange={(e) => setDomain(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary text-xs"
                   >
+                    <option value="Computer Science & Engineering">Computer Science &amp; Engineering</option>
+                    <option value="Software Development">Software Development</option>
                     <option value="Web Development">Web Development</option>
                     <option value="Frontend Development">Frontend Development</option>
                     <option value="Backend Development">Backend Development</option>
@@ -150,26 +177,27 @@ export default function AuthModal({ isOpen, onClose }) {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+                <div className="min-w-0">
+                  <label htmlFor="auth-location" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                     Campus Location
                   </label>
                   <input
+                    id="auth-location"
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="Jaipur"
                     className="w-full px-3 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary text-xs"
-                  >
-                  </input>
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+                <label htmlFor="auth-skills" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   Skills (comma separated)
                 </label>
                 <input
+                  id="auth-skills"
                   type="text"
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
@@ -183,7 +211,7 @@ export default function AuthModal({ isOpen, onClose }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary flex items-center justify-center gap-2 mt-2"
+            className="w-full py-2.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
           >
             <span>{loading ? 'Processing...' : isRegister ? 'Create Profile & Sign In' : 'Sign In to Cockpit'}</span>
             <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -191,13 +219,16 @@ export default function AuthModal({ isOpen, onClose }) {
         </form>
 
         {/* Footer Toggle */}
-        <div className="px-6 py-4 bg-surface-container-lowest border-t border-hairline text-center text-mono-micro text-on-surface-variant">
+        <div className="px-5 sm:px-6 py-4 bg-surface-container-lowest border-t border-hairline text-center text-mono-micro text-on-surface-variant">
           {isRegister ? (
             <p>
               Already registered?{' '}
               <button
                 type="button"
-                onClick={() => setIsRegister(false)}
+                onClick={() => {
+                  setIsRegister(false);
+                  setError('');
+                }}
                 className="text-secondary font-bold hover:underline ml-1"
               >
                 Sign in with credentials
@@ -208,7 +239,10 @@ export default function AuthModal({ isOpen, onClose }) {
               New student at campus?{' '}
               <button
                 type="button"
-                onClick={() => setIsRegister(true)}
+                onClick={() => {
+                  setIsRegister(true);
+                  setError('');
+                }}
                 className="text-secondary font-bold hover:underline ml-1"
               >
                 Create new pilot profile

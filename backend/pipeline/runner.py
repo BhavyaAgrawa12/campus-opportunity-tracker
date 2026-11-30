@@ -14,7 +14,10 @@ from app.models.source import ScrapingLog, Source
 from scrapers.base import OpportunityDraft, ScraperAdapter
 from scrapers.company import CompanyCareerAdapter
 from scrapers.devpost import DevpostAdapter
+from scrapers.himalayas import HimalayasAdapter
+from scrapers.jobicy import JobicyAdapter
 from scrapers.remotive import RemotiveAdapter
+from scrapers.remoteok import RemoteOKAdapter
 from scrapers.unstop import UnstopAdapter
 
 logger = logging.getLogger(__name__)
@@ -67,6 +70,9 @@ ADAPTER_REGISTRY: dict[str, tuple[Type[ScraperAdapter], SourceType, str]] = {
     "devpost": (DevpostAdapter, SourceType.hackathon, "https://devpost.com"),
     "company_careers": (CompanyCareerAdapter, SourceType.company, "https://boards.greenhouse.io"),
     "remotive": (RemotiveAdapter, SourceType.job, "https://remotive.com"),
+    "jobicy": (JobicyAdapter, SourceType.job, "https://jobicy.com"),
+    "himalayas": (HimalayasAdapter, SourceType.job, "https://himalayas.app"),
+    "remoteok": (RemoteOKAdapter, SourceType.job, "https://remoteok.com"),
 }
 
 

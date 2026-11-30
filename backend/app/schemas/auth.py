@@ -9,7 +9,7 @@ from app.models.enums import UserRole
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
     role: UserRole = UserRole.student
     domain: str | None = Field(default=None, max_length=100)
     skills: list[str] = Field(default_factory=list)

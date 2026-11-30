@@ -15,10 +15,21 @@ from app.services.email_service import (
     fetch_emails_from_imap,
     ingest_raw_emails,
     sync_sample_placement_mailbox,
+    validate_imap_target,
 )
 from scrapers.email_parser import EmailOpportunityParser
 
 router = APIRouter()
+
+
+def _parse_uuid(raw_id: str, label: str = "ID") -> uuid.UUID:
+    try:
+        return uuid.UUID(raw_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {label} format",
+        ) from exc
 
 
 class EmailAccountCreate(BaseModel):
@@ -89,6 +100,14 @@ def create_email_account(
     current_user: CurrentUser,
 ) -> EmailAccountRead:
     """Register a designated mailbox account with credentials securely encrypted using Fernet."""
+    try:
+        validate_imap_target(account_in.imap_server, account_in.imap_port)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
     encrypted_pw = encrypt_secret(account_in.password)
 
     new_account = EmailAccount(
@@ -126,7 +145,7 @@ def delete_email_account(
     current_user: CurrentUser,
 ):
     """Remove a registered designated email account."""
-    acc_uuid = uuid.UUID(account_id)
+    acc_uuid = _parse_uuid(account_id, "account_id")
     account = db.scalar(
         select(EmailAccount).where(
             EmailAccount.id == acc_uuid,
@@ -154,7 +173,7 @@ def sync_email_account(
     limit: int = Query(default=15, ge=1, le=50),
 ) -> dict:
     """Connect to IMAP server via TLS, fetch recent messages from allowlisted senders, and parse opportunities."""
-    acc_uuid = uuid.UUID(account_id)
+    acc_uuid = _parse_uuid(account_id, "account_id")
     account = db.scalar(
         select(EmailAccount).where(
             EmailAccount.id == acc_uuid,
@@ -166,16 +185,21 @@ def sync_email_account(
 
     try:
         raw_emails = fetch_emails_from_imap(account, limit=limit)
+    except ValueError as err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(err),
+        ) from err
     except ConnectionError as err:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"IMAP Connection Error: {str(err)}",
-        )
+            detail="IMAP connection or authentication failed. Verify app password and IMAP settings.",
+        ) from err
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch mailbox emails: {str(exc)}",
-        )
+            detail="Failed to fetch mailbox emails.",
+        ) from exc
 
     results = ingest_raw_emails(
         raw_emails=raw_emails,
@@ -227,7 +251,7 @@ def ingest_raw_email(
 
     if not draft:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Unable to extract an opportunity from the provided email content.",
         )
 
@@ -251,9 +275,17 @@ def ingest_raw_email(
 
 
 @router.get("/allowlist")
-def list_allowlist(db: DbDep) -> list[dict]:
-    """Retrieve all approved opportunity senders (e.g. Poornima TPO, Unstop, HackerRank)."""
-    senders = db.scalars(select(SenderAllowlist).where(SenderAllowlist.active.is_(True))).all()
+def list_allowlist(db: DbDep, current_user: CurrentUser) -> list[dict]:
+    """Retrieve approved opportunity senders scoped to the current user's mailboxes."""
+    stmt = (
+        select(SenderAllowlist)
+        .join(EmailAccount, SenderAllowlist.email_account_id == EmailAccount.id)
+        .where(
+            SenderAllowlist.active.is_(True),
+            (EmailAccount.user_id == current_user.id) | (EmailAccount.user_id.is_(None)),
+        )
+    )
+    senders = db.scalars(stmt).all()
     return [
         {
             "id": str(s.id),
@@ -269,9 +301,18 @@ def list_allowlist(db: DbDep) -> list[dict]:
 def add_allowlist_sender(
     payload: SenderAllowlistCreate,
     db: DbDep,
+    current_user: CurrentUser,
 ) -> dict:
-    """Add a new sender to the designated mailbox allowlist."""
-    acc_uuid = uuid.UUID(payload.email_account_id)
+    """Add a new sender to the designated mailbox allowlist owned by the caller."""
+    acc_uuid = _parse_uuid(payload.email_account_id, "email_account_id")
+    account = db.get(EmailAccount, acc_uuid)
+    if not account:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Email account not found")
+    if account.user_id is None and current_user.role != UserRole.admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin privileges required")
+    if account.user_id is not None and account.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized for this email account")
+
     new_entry = SenderAllowlist(
         email_account_id=acc_uuid,
         sender_email=payload.sender_email.lower().strip(),

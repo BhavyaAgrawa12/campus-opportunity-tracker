@@ -56,7 +56,7 @@ export default function MetricsOverview({
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 w-full max-w-full">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 w-full max-w-full min-w-0">
       {cards.map((card, idx) => {
         const isSelected =
           activeCategory === card.id || (!activeCategory && card.id === null);
@@ -65,8 +65,10 @@ export default function MetricsOverview({
         return (
           <button
             key={card.label}
+            type="button"
+            aria-pressed={isSelected}
             onClick={() => onSelectCategory(card.id)}
-            className={`p-3 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group flex flex-col justify-between ${
+            className={`p-3 sm:p-4 rounded-xl border text-left transition-all relative overflow-hidden group flex flex-col justify-between min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
               isFirst ? 'col-span-2 sm:col-span-1' : ''
             } ${
               isSelected
@@ -74,20 +76,20 @@ export default function MetricsOverview({
                 : 'bg-surface-container-low hover:bg-surface-container border-hairline'
             }`}
           >
-            <div className="flex items-center justify-between w-full">
-              <span className="font-mono-micro text-[11px] sm:text-mono-micro uppercase tracking-wider text-on-surface-variant group-hover:text-on-surface transition truncate">
+            <div className="flex items-center justify-between w-full min-w-0 gap-1">
+              <span className="font-mono-micro text-[11px] sm:text-mono-micro uppercase tracking-wider text-on-surface-variant group-hover:text-on-surface transition truncate min-w-0">
                 {card.label}
               </span>
-              <span className={`material-symbols-outlined text-[17px] sm:text-[18px] ${card.color} flex-shrink-0 ml-1`}>
+              <span className={`material-symbols-outlined text-[17px] sm:text-[18px] ${card.color} flex-shrink-0`}>
                 {card.icon}
               </span>
             </div>
 
-            <div className="flex items-baseline gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 mt-1.5 sm:mt-2 min-w-0">
               <span className="font-mono-metric text-lg sm:text-mono-metric font-bold text-on-surface">
                 {card.count}
               </span>
-              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-outline capitalize truncate">
+              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant/80 capitalize truncate">
                 {statusFilter}
               </span>
             </div>

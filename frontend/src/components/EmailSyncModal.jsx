@@ -6,8 +6,11 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
   const { user } = useAuth();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [requiresAuth, setRequiresAuth] = useState(false);
   const [syncingDemo, setSyncingDemo] = useState(false);
   const [syncingAccountId, setSyncingAccountId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [submittingAccount, setSubmittingAccount] = useState(false);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
 
@@ -24,18 +27,33 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
   });
 
   useEffect(() => {
-    if (isOpen) {
-      loadAccounts();
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setMessage(null);
+    setError(null);
+    setConfirmDeleteId(null);
+    loadAccounts();
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, user, onClose]);
 
   const loadAccounts = async () => {
     try {
       setLoading(true);
+      setRequiresAuth(false);
       const data = await api.getEmailAccounts();
       setAccounts(data || []);
     } catch (err) {
-      console.error('Failed to load email accounts:', err);
+      if (err.status === 401) {
+        setRequiresAuth(true);
+        setAccounts([]);
+      } else {
+        console.error('Failed to load email accounts:', err);
+        setError(err.message || 'Could not load connected email accounts.');
+      }
     } finally {
       setLoading(false);
     }
@@ -47,12 +65,19 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
     setError(null);
     try {
       const res = await api.syncDemoEmail();
+      const added = res?.data?.records_added ?? res?.ingested ?? 0;
+      const dups = res?.data?.duplicates ?? 0;
       setMessage(
-        `Simulation Ingested: ${res.ingested} opportunities parsed strictly from Poornima [Nomination] tagged emails.`
+        res?.message ||
+          `Simulation Ingested: ${added} new (${dups} updated) opportunities parsed strictly from Poornima [Nomination] tagged emails.`
       );
       if (onSyncComplete) onSyncComplete();
     } catch (err) {
-      setError(err.message || 'Failed to simulate email ingest');
+      if (err.status === 401) {
+        setError('Please sign in first to ingest placement mailbox emails.');
+      } else {
+        setError(err.message || 'Failed to simulate email ingest');
+      }
     } finally {
       setSyncingDemo(false);
     }
@@ -62,6 +87,7 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setSubmittingAccount(true);
     try {
       await api.createEmailAccount(formData);
       setShowForm(false);
@@ -77,18 +103,25 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
       setMessage('Mailbox connected. Tag filter set to [Nomination].');
       loadAccounts();
     } catch (err) {
-      setError(err.message || 'Failed to connect email account');
+      if (err.status === 401) {
+        setError('Please sign in first to connect an IMAP mailbox.');
+      } else {
+        setError(err.message || 'Failed to connect email account');
+      }
+    } finally {
+      setSubmittingAccount(false);
     }
   };
 
   const handleDeleteAccount = async (id) => {
-    if (window.confirm('Disconnect this email account from the tracker?')) {
-      try {
-        await api.deleteEmailAccount(id);
-        loadAccounts();
-      } catch (err) {
-        setError(err.message || 'Failed to delete account');
-      }
+    setError(null);
+    try {
+      await api.deleteEmailAccount(id);
+      setConfirmDeleteId(null);
+      setMessage('Mailbox disconnected.');
+      loadAccounts();
+    } catch (err) {
+      setError(err.message || 'Failed to delete account');
     }
   };
 
@@ -98,7 +131,10 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
     setError(null);
     try {
       const res = await api.syncEmailAccount(id);
-      setMessage(`Mailbox synced: Ingested ${res.ingested} new [Nomination] tagged opportunities.`);
+      const count = res?.data?.records_added ?? res?.ingested ?? 0;
+      setMessage(
+        res?.message || `Mailbox synced: Ingested ${count} new [Nomination] tagged opportunities.`
+      );
       if (onSyncComplete) onSyncComplete();
       loadAccounts();
     } catch (err) {
@@ -111,26 +147,37 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-surface-container-low border border-hairline rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative animate-in fade-in zoom-in duration-150">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="email-sync-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface-container-low border border-hairline rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto overflow-x-hidden"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-hairline">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-tertiary-container/20 border border-tertiary/30 text-tertiary flex items-center justify-center">
+        <div className="flex items-start sm:items-center justify-between gap-3 pb-4 border-b border-hairline min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-tertiary-container/20 border border-tertiary/30 text-tertiary flex items-center justify-center flex-shrink-0">
               <span className="material-symbols-outlined text-[20px]">mark_email_read</span>
             </div>
-            <div>
-              <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
+            <div className="min-w-0 flex-1">
+              <h2 id="email-sync-title" className="font-headline-md text-base sm:text-headline-md font-bold text-on-surface wrap-anywhere">
                 Designated Mailbox Ingestion
               </h2>
-              <p className="font-mono-micro text-mono-micro text-outline">
+              <p className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant wrap-anywhere">
                 PRD §FR-4: Restricted Tracking Strictly to [Nomination] Tagged Emails
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition"
+            aria-label="Close mailbox modal"
+            className="min-h-9 min-w-9 p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition flex-shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -138,46 +185,47 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
 
         {/* Status Notification */}
         {message && (
-          <div className="mt-4 p-3 bg-tertiary-container/20 border border-tertiary/40 text-tertiary rounded-xl text-body-sm flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px]">check_circle</span>
-            <span>{message}</span>
+          <div role="status" className="mt-4 p-3 bg-tertiary-container/20 border border-tertiary/40 text-tertiary rounded-xl text-body-sm flex items-start gap-2 min-w-0">
+            <span className="material-symbols-outlined text-[18px] flex-shrink-0 mt-0.5">check_circle</span>
+            <span className="wrap-anywhere min-w-0">{message}</span>
           </div>
         )}
         {error && (
-          <div className="mt-4 p-3 bg-error-container/20 border border-error/40 text-error rounded-xl text-body-sm">
+          <div role="alert" className="mt-4 p-3 bg-error-container/20 border border-error/40 text-error rounded-xl text-body-sm wrap-anywhere">
             {error}
           </div>
         )}
 
         {/* Security & Tag Filter Callout */}
-        <div className="mt-4 p-3.5 rounded-xl bg-surface-container border border-hairline flex items-start gap-3">
+        <div className="mt-4 p-3.5 rounded-xl bg-surface-container border border-hairline flex items-start gap-3 min-w-0">
           <span className="material-symbols-outlined text-[18px] text-primary flex-shrink-0 mt-0.5">
             verified_user
           </span>
-          <div className="text-body-sm">
-            <p className="font-semibold text-on-surface">
+          <div className="text-body-sm min-w-0 flex-1">
+            <p className="font-semibold text-on-surface wrap-anywhere">
               Strict Tag Filter Active: <span className="text-primary font-mono-code font-bold">[Nomination]</span>
             </p>
-            <p className="text-[12px] text-on-surface-variant mt-0.5">
+            <p className="text-[12px] text-on-surface-variant mt-0.5 wrap-anywhere">
               Only emails tagged with &ldquo;Nomination&rdquo; in subject, labels, or body are extracted. All credentials stored with Fernet AES-256 encryption.
             </p>
           </div>
         </div>
 
         {/* Simulation / Demo Ingest Button */}
-        <div className="mt-4 p-4 rounded-xl bg-surface-container-high/40 border border-secondary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+        <div className="mt-4 p-4 rounded-xl bg-surface-container-high/40 border border-secondary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
             <span className="font-mono-micro text-mono-micro text-secondary font-bold uppercase tracking-wider block">
               POORNIMA PLACEMENT CELL SIMULATOR
             </span>
-            <p className="text-body-sm text-on-surface font-medium mt-0.5">
+            <p className="text-body-sm text-on-surface font-medium mt-0.5 wrap-anywhere">
               Simulate college inbox sync with verified Nomination circulars
             </p>
           </div>
           <button
+            type="button"
             onClick={handleDemoSync}
             disabled={syncingDemo}
-            className="px-4 py-2 rounded-lg bg-secondary-container text-on-secondary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-secondary flex items-center justify-center gap-1.5 flex-shrink-0"
+            className="px-4 py-2 rounded-lg bg-secondary-container text-on-secondary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-secondary flex items-center justify-center gap-1.5 flex-shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span
               className={`material-symbols-outlined text-[16px] ${
@@ -191,15 +239,16 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
         </div>
 
         {/* Accounts List */}
-        <div className="mt-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="mt-5 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-mono-micro text-mono-micro text-on-surface-variant uppercase tracking-wider">
               Connected IMAP Accounts ({accounts.length})
             </h3>
-            {!showForm && (
+            {!showForm && !requiresAuth && (
               <button
+                type="button"
                 onClick={() => setShowForm(true)}
-                className="text-mono-micro text-primary hover:underline flex items-center gap-1"
+                className="text-mono-micro text-primary hover:underline flex items-center gap-1 flex-shrink-0"
               >
                 <span className="material-symbols-outlined text-[14px]">add</span>
                 <span>Connect Account</span>
@@ -208,8 +257,12 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
           </div>
 
           {loading ? (
-            <div className="py-6 text-center text-mono-micro text-outline">
+            <div className="py-6 text-center text-mono-micro text-on-surface-variant">
               Loading accounts...
+            </div>
+          ) : requiresAuth ? (
+            <div className="p-4 rounded-xl bg-surface-container border border-hairline text-center text-body-sm text-on-surface-variant">
+              Sign in with your student account to view or connect personal and college IMAP mailboxes.
             </div>
           ) : accounts.length === 0 && !showForm ? (
             <div className="p-4 rounded-xl bg-surface-container border border-hairline text-center text-body-sm text-on-surface-variant">
@@ -219,37 +272,59 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
             accounts.map((acc) => (
               <div
                 key={acc.id}
-                className="p-3.5 rounded-xl bg-surface-container border border-hairline flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-surface-container border border-hairline flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 min-w-0"
               >
-                <div className="flex items-center gap-3">
-                  <span className="material-symbols-outlined text-[20px] text-secondary">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="material-symbols-outlined text-[20px] text-secondary flex-shrink-0">
                     mail
                   </span>
-                  <div>
-                    <p className="font-body-sm font-semibold text-on-surface">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-body-sm font-semibold text-on-surface truncate">
                       {acc.email}
                     </p>
-                    <p className="font-mono-micro text-mono-micro text-outline">
+                    <p className="font-mono-micro text-mono-micro text-on-surface-variant truncate">
                       {acc.imap_server}:{acc.imap_port} • Tag: {acc.mailbox_folder || 'Nomination'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <button
+                    type="button"
                     onClick={() => handleSyncAccount(acc.id)}
                     disabled={syncingAccountId === acc.id}
-                    className="px-2.5 py-1 rounded-md bg-surface-container-high hover:bg-surface-container-highest text-secondary text-mono-micro border border-hairline transition"
+                    className="px-2.5 py-1 rounded-md bg-surface-container-high hover:bg-surface-container-highest text-secondary text-mono-micro border border-hairline transition disabled:opacity-50"
                   >
                     {syncingAccountId === acc.id ? 'Syncing...' : 'Sync'}
                   </button>
-                  <button
-                    onClick={() => handleDeleteAccount(acc.id)}
-                    className="p-1 rounded-md text-outline hover:text-error transition"
-                    title="Disconnect account"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">delete</span>
-                  </button>
+                  {confirmDeleteId === acc.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAccount(acc.id)}
+                        className="px-2 py-1 rounded-md bg-error-container text-on-error-container text-[11px] font-semibold"
+                      >
+                        Remove
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-1.5 py-1 rounded-md bg-surface-container-high text-on-surface-variant text-[11px]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(acc.id)}
+                      aria-label={`Disconnect ${acc.email}`}
+                      className="p-1.5 rounded-md text-on-surface-variant hover:text-error transition"
+                      title="Disconnect account"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))
@@ -260,18 +335,19 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
         {showForm && (
           <form
             onSubmit={handleCreateAccount}
-            className="mt-4 p-4 rounded-xl bg-surface-container border border-hairline space-y-3 text-body-sm animate-in fade-in"
+            className="mt-4 p-4 rounded-xl bg-surface-container border border-hairline space-y-3 text-body-sm"
           >
             <h4 className="font-headline-md text-body-md font-bold text-on-surface">
               Connect Google Workspace / IMAP Mailbox
             </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+              <div className="min-w-0">
+                <label htmlFor="imap-email" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   Email Address
                 </label>
                 <input
+                  id="imap-email"
                   type="email"
                   value={formData.email}
                   onChange={(e) =>
@@ -282,11 +358,12 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
                 />
               </div>
 
-              <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+              <div className="min-w-0">
+                <label htmlFor="imap-password" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   App Password / Token
                 </label>
                 <input
+                  id="imap-password"
                   type="password"
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -297,12 +374,13 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0">
+              <div className="min-w-0">
+                <label htmlFor="imap-server" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   IMAP Server
                 </label>
                 <input
+                  id="imap-server"
                   type="text"
                   value={formData.imap_server}
                   onChange={(e) => setFormData({ ...formData, imap_server: e.target.value })}
@@ -310,25 +388,27 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
                 />
               </div>
 
-              <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+              <div className="min-w-0">
+                <label htmlFor="imap-port" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   Port
                 </label>
                 <input
+                  id="imap-port"
                   type="number"
                   value={formData.imap_port}
                   onChange={(e) =>
-                    setFormData({ ...formData, imap_port: parseInt(e.target.value) || 993 })
+                    setFormData({ ...formData, imap_port: parseInt(e.target.value, 10) || 993 })
                   }
                   className="w-full px-3 py-1.5 rounded-lg bg-surface-container-highest border border-hairline text-on-surface focus:outline-none focus:border-secondary font-mono-micro"
                 />
               </div>
 
-              <div>
-                <label className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
+              <div className="min-w-0">
+                <label htmlFor="imap-tag" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
                   Mailbox Tag Filter
                 </label>
                 <input
+                  id="imap-tag"
                   type="text"
                   value={formData.mailbox_folder}
                   onChange={(e) => setFormData({ ...formData, mailbox_folder: e.target.value })}
@@ -347,9 +427,10 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 shadow-glow-primary"
+                disabled={submittingAccount}
+                className="px-4 py-1.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 shadow-glow-primary disabled:opacity-60"
               >
-                Connect & Encrypt
+                {submittingAccount ? 'Encrypting...' : 'Connect & Encrypt'}
               </button>
             </div>
           </form>
@@ -357,8 +438,9 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
 
         <div className="mt-6 pt-4 border-t border-hairline flex justify-end">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-body-sm font-medium"
+            className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-body-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             Close
           </button>

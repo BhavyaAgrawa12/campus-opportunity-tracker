@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import email
 import imaplib
+import ipaddress
 import logging
 import re
+import socket
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -150,8 +152,57 @@ def is_email_tagged_with(raw_email_str: str, tag: str = "Nomination") -> bool:
     return False
 
 
+def validate_imap_target(imap_server: str, imap_port: int) -> None:
+    """Validate IMAP server hostname and port to prevent SSRF against local/private networks."""
+    host = (imap_server or "").strip().lower()
+    if not host or any(ch.isspace() for ch in host) or len(host) > 253:
+        raise ValueError("Invalid IMAP server hostname.")
+    if imap_port != 993:
+        raise ValueError("Only secure IMAPS port 993 is permitted.")
+    if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal", ".localhost")):
+        raise ValueError("Internal or loopback IMAP hosts are not permitted.")
+
+    # Reject raw private/loopback/link-local IP literals immediately
+    try:
+        ip_obj = ipaddress.ip_address(host.strip("[]"))
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError("Private or loopback IP addresses are not permitted.")
+        return
+    except ValueError as exc:
+        if "not permitted" in str(exc):
+            raise
+
+    # Resolve hostname and ensure no target address is private/internal
+    try:
+        addr_infos = socket.getaddrinfo(host, imap_port, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        # Allow creation if DNS is temporarily unavailable during offline unit tests,
+        # while connection time will re-verify before opening socket.
+        return
+
+    for _, _, _, _, sockaddr in addr_infos:
+        resolved_ip = ipaddress.ip_address(sockaddr[0])
+        if (
+            resolved_ip.is_private
+            or resolved_ip.is_loopback
+            or resolved_ip.is_link_local
+            or resolved_ip.is_multicast
+            or resolved_ip.is_reserved
+            or resolved_ip.is_unspecified
+        ):
+            raise ValueError("IMAP host resolves to a restricted internal IP address.")
+
+
 def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
     """Connect to the designated mailbox using IMAP over TLS/SSL (port 993) and fetch RFC822 messages filtered strictly by the Nomination tag."""
+    validate_imap_target(account.imap_server, account.imap_port)
     decrypted_password = decrypt_secret(account.password_encrypted)
     raw_emails: list[str] = []
 

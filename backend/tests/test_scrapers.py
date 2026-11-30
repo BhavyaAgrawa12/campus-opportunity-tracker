@@ -5,7 +5,10 @@ from app.models.enums import OpportunityCategory
 from pipeline.runner import ADAPTER_REGISTRY, run_adapter_pipeline
 from scrapers.company import CompanyCareerAdapter
 from scrapers.devpost import DevpostAdapter
+from scrapers.himalayas import HimalayasAdapter
+from scrapers.jobicy import JobicyAdapter
 from scrapers.remotive import RemotiveAdapter
+from scrapers.remoteok import RemoteOKAdapter
 from scrapers.unstop import UnstopAdapter
 
 
@@ -14,6 +17,9 @@ def test_scraper_registry():
     assert "devpost" in ADAPTER_REGISTRY
     assert "company_careers" in ADAPTER_REGISTRY
     assert "remotive" in ADAPTER_REGISTRY
+    assert "jobicy" in ADAPTER_REGISTRY
+    assert "himalayas" in ADAPTER_REGISTRY
+    assert "remoteok" in ADAPTER_REGISTRY
 
 
 def test_unstop_parser():
@@ -193,4 +199,103 @@ def test_scrapers_refresh_api(client):
         assert data["status"] == "success"
         assert "Sync complete!" in data["message"]
         assert "scheduler" in data
+
+
+def test_company_career_multi_ats_normalized():
+    adapter = CompanyCareerAdapter()
+    drafts = adapter.parse(
+        [
+            {
+                "title": "Backend Engineer (Python)",
+                "company": "CRED",
+                "url": "https://jobs.lever.co/cred/123",
+                "location": "Bengaluru, India",
+                "department": "Engineering",
+                "description": "Build scalable fintech services.",
+                "is_remote": False,
+            },
+            {
+                "title": "AI Research Intern",
+                "company": "OpenAI",
+                "url": "https://jobs.ashbyhq.com/openai/456",
+                "location": "Remote",
+                "department": "Research",
+                "is_remote": True,
+            },
+        ]
+    )
+    assert len(drafts) == 2
+    assert drafts[0].organization == "CRED"
+    assert drafts[0].category == OpportunityCategory.job
+    assert drafts[1].organization == "OpenAI"
+    assert drafts[1].category == OpportunityCategory.internship
+    assert drafts[1].domain == "AI/ML"
+    assert drafts[1].mode == "remote"
+
+
+def test_jobicy_parser():
+    adapter = JobicyAdapter()
+    sample_raw = [
+        {
+            "jobTitle": "Frontend React Engineer",
+            "companyName": "GitLab",
+            "url": "https://jobicy.com/jobs/123-react",
+            "jobDescription": "<p>Build React and TypeScript interfaces.</p>",
+            "jobIndustry": ["Software Engineering"],
+            "jobGeo": "Anywhere",
+            "salaryMin": 90000,
+            "salaryMax": 130000,
+            "salaryCurrency": "USD",
+        }
+    ]
+    drafts = adapter.parse(sample_raw)
+    assert len(drafts) == 1
+    assert drafts[0].organization == "GitLab"
+    assert drafts[0].domain == "Web Development"
+    assert drafts[0].mode == "remote"
+    assert "USD 90,000 - 130,000" in (drafts[0].prize or "")
+
+
+def test_himalayas_parser():
+    adapter = HimalayasAdapter()
+    sample_raw = [
+        {
+            "title": "Backend Python Intern",
+            "companyName": "LinearTech",
+            "applicationLink": "https://himalayas.app/companies/lineartech/jobs/intern",
+            "description": "<p>FastAPI and Postgres backend internship.</p>",
+            "locationRestrictions": ["India", "Remote"],
+            "categories": ["Engineering", "Backend"],
+            "minSalary": 1500,
+            "maxSalary": 2000,
+            "currency": "USD",
+        }
+    ]
+    drafts = adapter.parse(sample_raw)
+    assert len(drafts) == 1
+    assert drafts[0].category == OpportunityCategory.internship
+    assert drafts[0].organization == "LinearTech"
+    assert "India" in drafts[0].location
+
+
+def test_remoteok_parser():
+    adapter = RemoteOKAdapter()
+    sample_raw = [
+        {
+            "position": "AI/ML Software Engineer",
+            "company": "OpenTools",
+            "url": "https://remoteok.com/remote-jobs/ai-ml-123",
+            "description": "<p>Python and PyTorch engineering.</p>",
+            "tags": ["python", "ai", "pytorch"],
+            "location": "Worldwide",
+            "salary_min": 80000,
+            "salary_max": 120000,
+        }
+    ]
+    drafts = adapter.parse(sample_raw)
+    assert len(drafts) == 1
+    assert drafts[0].organization == "OpenTools"
+    assert drafts[0].domain == "AI/ML"
+    assert "python" in drafts[0].skills
+
 

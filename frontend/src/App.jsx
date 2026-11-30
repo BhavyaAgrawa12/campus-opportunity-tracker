@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import UrgencyTicker from './components/UrgencyTicker';
@@ -43,8 +43,15 @@ function computeMatch(opp, user) {
   if (user.domain && opp.domain) {
     const uDomain = user.domain.toLowerCase();
     const oDomain = opp.domain.toLowerCase();
+    const csDomains = ['software', 'engineering', 'web', 'ai', 'cloud', 'data', 'security'];
     if (uDomain.includes(oDomain) || oDomain.includes(uDomain)) {
       score += 30;
+    } else if (uDomain.includes('computer science') && csDomains.some((d) => oDomain.includes(d))) {
+      score += 25;
+    } else if ((uDomain.includes('artificial intelligence') || uDomain.includes('ml')) && (oDomain.includes('ai') || oDomain.includes('ml'))) {
+      score += 30;
+    } else if ((uDomain.includes('frontend') || uDomain.includes('web')) && (oDomain.includes('web') || oDomain.includes('software'))) {
+      score += 25;
     } else if (oppText.includes(uDomain)) {
       score += 20;
     }
@@ -70,7 +77,7 @@ function computeMatch(opp, user) {
 }
 
 export default function App() {
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
 
   // Navigation & Modals
   const [activeTab, setActiveTab] = useState('radar'); // 'radar' | 'pipeline' | 'saved' | 'scrapers'
@@ -80,7 +87,6 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [hasPromptedAuth, setHasPromptedAuth] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
 
   // Data states
@@ -130,16 +136,16 @@ export default function App() {
         location: selectedLocation || undefined,
         is_paid: isPaidOnly ? true : undefined,
         status_filter: statusFilter,
-        sort_by: sortBy,
+        sort_by: sortBy === 'match' ? 'posted_at' : sortBy,
         order: sortBy === 'deadline' ? 'asc' : sortBy === 'title' ? 'asc' : 'desc',
         page: 1,
-        page_size: 50,
+        page_size: 100,
       };
       const res = await api.getOpportunities(params);
       setOpportunities(res.items || []);
     } catch (err) {
       console.error('Failed to load opportunities:', err);
-      setError('Could not connect to backend server. Please verify FastAPI is running.');
+      setError('Could not connect to backend server. Please verify the API is running and try again.');
     } finally {
       setLoading(false);
     }
@@ -174,12 +180,20 @@ export default function App() {
   }, []);
 
   // Feedback Toast state
-  const [toastMessage, setToastMessage] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Fetch user data (saved and applications) with localStorage fallback
   const fetchUserData = useCallback(async () => {
@@ -235,7 +249,6 @@ export default function App() {
   const handleToggleSave = async (opp) => {
     const alreadySaved = savedItems.some((s) => s.opportunity_id === opp.id);
     if (!user) {
-      // Guest local storage fallback
       let updated;
       if (alreadySaved) {
         updated = savedItems.filter((s) => s.opportunity_id !== opp.id);
@@ -261,7 +274,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Failed to toggle save:', err);
-      showToast('Could not save opportunity.');
+      showToast('Could not update saved bookmark. Please try again.', 'error');
     }
   };
 
@@ -269,7 +282,6 @@ export default function App() {
   const handleSaveApplication = async (opportunityId, status, notes) => {
     const opp = opportunities.find((o) => o.id === opportunityId) || selectedOpportunity;
     if (!user) {
-      // Guest local storage fallback
       const existing = applications.find((a) => a.opportunity_id === opportunityId);
       let updated;
       if (existing) {
@@ -295,21 +307,27 @@ export default function App() {
       return;
     }
 
-    const existing = applications.find((a) => a.opportunity_id === opportunityId);
-    if (existing) {
-      const updated = await api.updateApplication(existing.id, { status, notes });
-      setApplications((prev) =>
-        prev.map((a) => (a.id === existing.id ? { ...updated, opportunity: existing.opportunity } : a))
-      );
-      showToast(`Pipeline updated to "${status || existing.status}".`);
-    } else {
-      const created = await api.createApplication({
-        opportunity_id: opportunityId,
-        status,
-        notes,
-      });
-      setApplications((prev) => [...prev, { ...created, opportunity: opp }]);
-      showToast(`Moved to "${status}" lane.`);
+    try {
+      const existing = applications.find((a) => a.opportunity_id === opportunityId);
+      if (existing) {
+        const updated = await api.updateApplication(existing.id, { status, notes });
+        setApplications((prev) =>
+          prev.map((a) => (a.id === existing.id ? { ...updated, opportunity: existing.opportunity } : a))
+        );
+        showToast(`Pipeline updated to "${status || existing.status}".`);
+      } else {
+        const created = await api.createApplication({
+          opportunity_id: opportunityId,
+          status,
+          notes,
+        });
+        setApplications((prev) => [...prev, { ...created, opportunity: opp }]);
+        showToast(`Moved to "${status}" lane.`);
+      }
+    } catch (err) {
+      console.error('Failed to save application:', err);
+      showToast(err.message || 'Could not update application status.', 'error');
+      throw err;
     }
   };
 
@@ -337,6 +355,7 @@ export default function App() {
       showToast('Application stage updated.');
     } catch (err) {
       console.error('Failed to update app status:', err);
+      showToast(err.message || 'Could not update application stage.', 'error');
     }
   };
 
@@ -355,6 +374,7 @@ export default function App() {
       showToast('Application removed from tracking.');
     } catch (err) {
       console.error('Failed to delete application:', err);
+      showToast(err.message || 'Could not remove application.', 'error');
     }
   };
 
@@ -395,9 +415,12 @@ export default function App() {
       });
       setApplications((prev) => [...prev, { ...app, opportunity: createdOpp }]);
       fetchOpportunities();
+      fetchMetrics();
       showToast(`Created manual entry for "${manualData.title}".`);
     } catch (err) {
       console.error('Failed to create manual entry:', err);
+      showToast(err.message || 'Could not create manual entry.', 'error');
+      throw err;
     }
   };
 
@@ -408,6 +431,7 @@ export default function App() {
       setSavedItems((prev) => prev.filter((s) => s.opportunity_id !== oppId));
       setApplications((prev) => prev.filter((a) => a.opportunity_id !== oppId));
       fetchMetrics();
+      showToast('Opportunity deleted.');
     } catch (err) {
       console.error('Failed to delete opportunity:', err);
       throw err;
@@ -440,10 +464,12 @@ export default function App() {
   });
 
   // Calculate matches
-  const opportunitiesWithMatch = opportunities.map((opp) => {
-    const match = computeMatch(opp, user);
-    return { ...opp, ...match };
-  });
+  const opportunitiesWithMatch = opportunities
+    .map((opp) => {
+      const match = computeMatch(opp, user);
+      return { ...opp, ...match };
+    })
+    .sort((a, b) => (sortBy === 'match' ? (b.matchScore || 0) - (a.matchScore || 0) : 0));
 
   // Prime match candidate (highest score)
   const primeMatchOpportunity =
@@ -458,7 +484,9 @@ export default function App() {
     return diff > 0 && diff <= 48;
   }).length;
 
-  const matchCount = opportunitiesWithMatch.filter((o) => (o.matchScore || 0) >= 40).length || 8;
+  const matchCount = user
+    ? opportunitiesWithMatch.filter((o) => (o.matchScore || 0) >= 40).length
+    : 0;
 
   // Saved list of full opportunity objects
   const savedOpportunitiesList = opportunitiesWithMatch.filter((o) =>
@@ -479,6 +507,7 @@ export default function App() {
         onOpenProfile={() => setProfileModalOpen(true)}
         onOpenSearch={() => setSearchModalOpen(true)}
         onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
+        isMobileSidebarOpen={mobileSidebarOpen}
         urgentCount={urgentCount}
         matchCount={matchCount}
       />
@@ -490,6 +519,7 @@ export default function App() {
         savedCount={savedItems.length}
         applicationsCount={applications.length}
         onOpenAdmin={() => setAdminModalOpen(true)}
+        onOpenEmailModal={() => setEmailModalOpen(true)}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -510,32 +540,34 @@ export default function App() {
 
           {/* Student Welcome & Poornima Personalization Ribbon */}
           {user && (
-            <div className="p-4 rounded-xl bg-surface-container-low border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-secondary-container/15 text-secondary border border-secondary/30 flex items-center justify-center font-bold font-mono">
+            <div className="p-4 rounded-xl bg-surface-container-low border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm w-full min-w-0 overflow-hidden">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-lg bg-secondary-container/15 text-secondary border border-secondary/30 flex items-center justify-center font-bold font-mono flex-shrink-0">
                   {user.name ? user.name.slice(0, 2).toUpperCase() : 'PO'}
                 </div>
-                <div>
-                  <h2 className="font-headline-md text-body-md font-bold text-on-surface">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-headline-md text-body-md font-bold text-on-surface truncate">
                     Welcome back, {user.name}!
                   </h2>
-                  <p className="font-mono-micro text-mono-micro text-on-surface-variant">
+                  <p className="font-mono-micro text-mono-micro text-on-surface-variant wrap-anywhere">
                     Specializing in <span className="text-secondary font-semibold">{user.domain || 'Software Development'}</span> • Skills: {(user.skills || []).join(', ') || 'None set'}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                 <button
+                  type="button"
                   onClick={() => setProfileModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-body-sm font-medium"
+                  className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-hairline transition text-body-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                 >
                   Edit Profile & Skills
                 </button>
                 {user.domain && selectedDomain !== user.domain && (
                   <button
+                    type="button"
                     onClick={() => setSelectedDomain(user.domain)}
-                    className="px-3 py-1.5 rounded-lg bg-secondary-container text-on-secondary font-bold text-body-sm hover:brightness-110 transition shadow-glow-secondary"
+                    className="px-3 py-1.5 rounded-lg bg-secondary-container text-on-secondary font-bold text-body-sm hover:brightness-110 transition shadow-glow-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   >
                     Match My Domain
                   </button>
@@ -546,7 +578,7 @@ export default function App() {
 
           {/* VIEW 1: Radar & Opportunity Bento Feed */}
           {activeTab === 'radar' && (
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6 w-full min-w-0">
               {/* Prime Match Bento Hero */}
               {primeMatchOpportunity && (
                 <PrimeMatchHero
@@ -555,7 +587,6 @@ export default function App() {
                   isSaved={savedOppIds.has(primeMatchOpportunity.id)}
                   onToggleSave={handleToggleSave}
                   applicationStatus={appStatusMap[primeMatchOpportunity.id]}
-                  onUpdateStatus={handleSaveApplication}
                 />
               )}
 
@@ -576,7 +607,6 @@ export default function App() {
                 selectedDomain={selectedDomain}
                 setSelectedDomain={setSelectedDomain}
                 selectedLocation={selectedLocation}
-                setSelectedLocation={setSelectedLocation}
                 isPaidOnly={isPaidOnly}
                 setIsPaidOnly={setIsPaidOnly}
                 statusFilter={statusFilter}
@@ -587,15 +617,19 @@ export default function App() {
               />
 
               {/* Grid: Bento Opportunity Cards + Upcoming Deadlines Radar */}
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start w-full min-w-0">
                 {/* 3-Col Opportunity Bento Cards Grid */}
-                <div className="lg:col-span-3 space-y-4">
+                <div className="lg:col-span-3 space-y-4 min-w-0 w-full">
                   {error && (
-                    <div className="p-4 rounded-xl bg-error-container/20 border border-error/40 text-error text-body-sm flex items-center justify-between">
-                      <span>{error}</span>
+                    <div
+                      role="alert"
+                      className="p-4 rounded-xl bg-error-container/20 border border-error/40 text-error text-body-sm flex flex-wrap items-center justify-between gap-3 min-w-0"
+                    >
+                      <span className="wrap-anywhere flex-1 min-w-0">{error}</span>
                       <button
+                        type="button"
                         onClick={fetchOpportunities}
-                        className="px-3 py-1 bg-error-container text-on-error rounded-lg font-bold"
+                        className="px-3 py-1.5 bg-error-container text-on-error-container rounded-lg font-bold flex-shrink-0 hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
                       >
                         Retry
                       </button>
@@ -603,11 +637,11 @@ export default function App() {
                   )}
 
                   {loading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
                       {[1, 2, 3, 4].map((n) => (
                         <div
                           key={n}
-                          className="bg-surface-container-low border border-hairline rounded-xl p-5 h-52 animate-pulse flex flex-col justify-between"
+                          className="bg-surface-container-low border border-hairline rounded-xl p-5 h-52 animate-pulse flex flex-col justify-between min-w-0"
                         >
                           <div className="h-4 bg-surface-container-high rounded w-1/3" />
                           <div className="h-6 bg-surface-container-high rounded w-3/4" />
@@ -617,25 +651,26 @@ export default function App() {
                       ))}
                     </div>
                   ) : opportunitiesWithMatch.length === 0 ? (
-                    <div className="p-12 rounded-xl bg-surface-container-low border border-hairline text-center space-y-3">
-                      <span className="material-symbols-outlined text-[40px] text-outline">
+                    <div className="p-8 sm:p-12 rounded-xl bg-surface-container-low border border-hairline text-center space-y-3 min-w-0">
+                      <span className="material-symbols-outlined text-[40px] text-on-surface-variant">
                         radar
                       </span>
                       <h3 className="font-headline-md text-headline-md font-bold text-on-surface">
                         No Opportunities Matched Filters
                       </h3>
                       <p className="font-mono-micro text-mono-micro text-on-surface-variant max-w-md mx-auto">
-                        Try clearing active category or domain filters, or click below to trigger a live multi-source web and email crawl.
+                        Try clearing active category or domain filters, or reset to view all live opportunities.
                       </p>
                       <button
+                        type="button"
                         onClick={handleResetFilters}
-                        className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm shadow-glow-primary"
+                        className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm shadow-glow-primary hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                       >
                         Reset All Filters
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0 w-full">
                       {opportunitiesWithMatch.map((opp) => (
                         <OpportunityCard
                           key={opp.id}
@@ -654,7 +689,7 @@ export default function App() {
                 </div>
 
                 {/* Right Column: Deadlines Radar */}
-                <div className="lg:col-span-1 space-y-4">
+                <div className="lg:col-span-1 space-y-4 min-w-0 w-full">
                   <DeadlineSidebar
                     opportunities={opportunities}
                     onSelectOpportunity={setSelectedOpportunity}
@@ -677,27 +712,27 @@ export default function App() {
 
           {/* VIEW 3: Saved Opportunities View */}
           {activeTab === 'saved' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-hairline">
-                <div>
-                  <h1 className="font-headline-lg text-headline-lg font-bold text-on-surface flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[24px] text-secondary">
+            <div className="space-y-6 w-full min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline min-w-0">
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-headline-lg text-lg sm:text-headline-lg font-bold text-on-surface flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[22px] sm:text-[24px] text-secondary flex-shrink-0">
                       bookmark
                     </span>
-                    Saved Opportunities
+                    <span className="wrap-anywhere">Saved Opportunities</span>
                   </h1>
-                  <p className="font-mono-micro text-mono-micro text-outline mt-0.5">
+                  <p className="font-mono-micro text-mono-micro text-on-surface-variant/80 mt-0.5">
                     Your personal radar shortlist of saved postings and hackathons
                   </p>
                 </div>
-                <span className="font-mono-micro text-mono-micro px-2 py-0.5 rounded bg-surface-container-high text-secondary">
+                <span className="font-mono-micro text-mono-micro px-2.5 py-1 rounded bg-surface-container-high text-secondary border border-hairline flex-shrink-0">
                   {savedOpportunitiesList.length} Items Saved
                 </span>
               </div>
 
               {savedOpportunitiesList.length === 0 ? (
-                <div className="p-16 rounded-xl bg-surface-container-low border border-hairline text-center space-y-3">
-                  <span className="material-symbols-outlined text-[40px] text-outline">
+                <div className="p-10 sm:p-16 rounded-xl bg-surface-container-low border border-hairline text-center space-y-3 min-w-0">
+                  <span className="material-symbols-outlined text-[40px] text-on-surface-variant">
                     bookmark_border
                   </span>
                   <h3 className="font-headline-md text-headline-md font-bold text-on-surface">
@@ -707,14 +742,15 @@ export default function App() {
                     Click the bookmark icon on any opportunity card in the Stream to save it here for quick access.
                   </p>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('radar')}
-                    className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm shadow-glow-primary"
+                    className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm shadow-glow-primary hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   >
                     Browse Opportunity Stream
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-w-0">
                   {savedOpportunitiesList.map((opp) => (
                     <OpportunityCard
                       key={opp.id}
@@ -751,6 +787,7 @@ export default function App() {
       {/* Opportunity Detail Drawer / Modal */}
       {selectedOpportunity && (
         <OpportunityDetailModal
+          key={selectedOpportunity.id}
           opportunity={selectedOpportunity}
           onClose={() => setSelectedOpportunity(null)}
           isSaved={savedOppIds.has(selectedOpportunity.id)}
@@ -790,14 +827,22 @@ export default function App() {
       />
 
       {/* Floating Action Feedback Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-3 duration-200 pointer-events-none">
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 sm:max-w-md pointer-events-none"
+        >
           <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-high border border-hairline text-on-surface shadow-2xl backdrop-blur-md">
-            <span className="material-symbols-outlined text-[18px] text-tertiary">
-              check_circle
+            <span
+              className={`material-symbols-outlined text-[18px] flex-shrink-0 ${
+                toast.type === 'error' ? 'text-error' : 'text-tertiary'
+              }`}
+            >
+              {toast.type === 'error' ? 'error' : 'check_circle'}
             </span>
-            <span className="font-body-sm text-body-sm font-medium">
-              {toastMessage}
+            <span className="font-body-sm text-body-sm font-medium wrap-anywhere">
+              {toast.message}
             </span>
           </div>
         </div>
