@@ -160,7 +160,7 @@ export default function Sidebar({
 
           )}
 
-          {/* Admin console button */}
+          {onOpenAdmin && (
           <button
             type="button"
             onClick={() => {
@@ -179,6 +179,7 @@ export default function Sidebar({
               lock
             </span>
           </button>
+          )}
         </div>
       </aside>
     </>

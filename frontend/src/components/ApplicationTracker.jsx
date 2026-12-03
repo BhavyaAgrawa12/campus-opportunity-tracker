@@ -359,6 +359,7 @@ export default function ApplicationTracker({
                           {/* Role Title */}
                           <button
                             type="button"
+                            disabled={!opp.id}
                             onClick={() => onSelectOpportunity && opp.id && onSelectOpportunity(opp)}
                             className="w-full text-left font-body-sm font-semibold text-on-surface hover:text-primary transition cursor-pointer line-clamp-2 leading-snug wrap-anywhere rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                           >

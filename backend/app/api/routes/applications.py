@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbDep
-from app.models.application import Application
+from app.models.application import Application, ManualApplication
 from app.models.opportunity import Opportunity
-from app.schemas.application import ApplicationCreate, ApplicationUpdate, ApplicationRead
+from app.schemas.application import ApplicationCreate, ApplicationUpdate, ApplicationRead, ManualApplicationCreate, ManualApplicationRead
 
 router = APIRouter()
 
@@ -57,6 +57,47 @@ def create_application(
     db.commit()
     db.refresh(app)
     return app
+
+
+@router.post("/manual", response_model=ManualApplicationRead, status_code=201)
+def create_manual(payload: ManualApplicationCreate, db: DbDep, user: CurrentUser):
+    entry = ManualApplication(user_id=user.id, **payload.model_dump())
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
+@router.get("/manual", response_model=list[ManualApplicationRead])
+def list_manual(db: DbDep, user: CurrentUser):
+    return db.scalars(select(ManualApplication).where(
+        ManualApplication.user_id == user.id
+    ).order_by(ManualApplication.created_at.desc())).all()
+
+
+def _owned_manual(entry_id, db, user):
+    entry = db.scalar(select(ManualApplication).where(
+        ManualApplication.id == entry_id, ManualApplication.user_id == user.id
+    ))
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return entry
+
+
+@router.patch("/manual/{entry_id}", response_model=ManualApplicationRead)
+def update_manual(entry_id: UUID, payload: ApplicationUpdate, db: DbDep, user: CurrentUser):
+    entry = _owned_manual(entry_id, db, user)
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(entry, key, value)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
+@router.delete("/manual/{entry_id}", status_code=204)
+def delete_manual(entry_id: UUID, db: DbDep, user: CurrentUser):
+    db.delete(_owned_manual(entry_id, db, user))
+    db.commit()
 
 
 @router.patch("/{application_id}", response_model=ApplicationRead)

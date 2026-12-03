@@ -70,6 +70,14 @@ async function request(endpoint, options = {}) {
   return data;
 }
 
+function manualCard(entry) {
+  return {
+    id: `manual/${entry.id}`, status: entry.status, notes: entry.notes,
+    created_at: entry.created_at, applied_at: entry.created_at,
+    opportunity: { title: entry.title, organization: entry.organization, category: entry.category },
+  };
+}
+
 export const api = {
   // Auth
   login: (email, password) =>
@@ -129,17 +137,24 @@ export const api = {
     request(`/saved/${opportunityId}`, { method: 'DELETE' }),
 
   // Applications Tracker
-  getApplications: () => request('/applications'),
+  getApplications: async () => {
+    const [linked, manual] = await Promise.all([request('/applications'), request('/applications/manual')]);
+    return [...linked, ...manual.map(manualCard)].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+  createManualApplication: async (payload) => manualCard(await request('/applications/manual', {
+    method: 'POST', body: JSON.stringify(payload),
+  })),
   createApplication: (payload) =>
     request('/applications', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updateApplication: (id, payload) =>
-    request(`/applications/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+  updateApplication: async (id, payload) => {
+    const updated = await request(`/applications/${id}`, {
+      method: 'PATCH', body: JSON.stringify(payload),
+    });
+    return id.startsWith('manual/') ? manualCard(updated) : updated;
+  },
   deleteApplication: (id) =>
     request(`/applications/${id}`, { method: 'DELETE' }),
 

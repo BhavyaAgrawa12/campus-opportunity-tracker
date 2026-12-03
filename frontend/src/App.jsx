@@ -421,15 +421,8 @@ export default function App() {
     }
 
     try {
-      const createdOpp = await api.createOpportunity(mockOpp);
-      const app = await api.createApplication({
-        opportunity_id: createdOpp.id,
-        status: manualData.status,
-        notes: manualData.notes,
-      });
-      setApplications((prev) => [...prev, { ...app, opportunity: createdOpp }]);
-      fetchOpportunities();
-      fetchMetrics();
+      const entry = await api.createManualApplication(manualData);
+      setApplications((prev) => [entry, ...prev]);
       showToast(`Created manual entry for "${manualData.title}".`);
     } catch (err) {
       console.error('Failed to create manual entry:', err);
@@ -532,7 +525,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenAdmin={() => setAdminModalOpen(true)}
+        onOpenAdmin={user?.role === "admin" ? () => setAdminModalOpen(true) : undefined}
         onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
