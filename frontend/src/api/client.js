@@ -1,4 +1,4 @@
-const API_BASE = `${(import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '')}/api`;
+const API_BASE = '/api';
 
 // Keep CSRF token only in memory (session JWT lives in HttpOnly cookie, never localStorage)
 let csrfToken = null;

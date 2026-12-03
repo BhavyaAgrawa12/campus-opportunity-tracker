@@ -89,9 +89,13 @@ export default function ProfileModal({ isOpen, onClose }) {
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    onClose();
+  const handleLogout = async () => {
+    try {
+      await logout();
+      onClose();
+    } catch {
+      setError('Sign-out could not be confirmed. Please try again.');
+    }
   };
 
   return (

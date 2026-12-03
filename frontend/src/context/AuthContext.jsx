@@ -49,11 +49,10 @@ export function AuthProvider({ children }) {
     try {
       await api.logout();
     } catch (err) {
-      console.warn('Logout request failed:', err);
-    } finally {
-      setCsrfToken(null);
-      setUser(null);
+      if (err.status !== 401) throw err;
     }
+    setCsrfToken(null);
+    setUser(null);
   };
 
   return (

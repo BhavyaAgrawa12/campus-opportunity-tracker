@@ -74,6 +74,7 @@ class ScraperScheduler:
         now = datetime.now(timezone.utc)
         seconds_remaining = max(0, int((self._next_scrape_at - now).total_seconds()))
 
+        public_fields = {"source", "status", "records_found", "records_added", "duplicates", "errors", "started_at", "completed_at"}
         sources_info: list[dict[str, Any]] = []
         try:
             with SessionLocal() as db:
@@ -98,7 +99,10 @@ class ScraperScheduler:
             "interval_seconds": self.INTERVAL_SECONDS,
             "interval_hours": 24,
             "sources": sources_info,
-            "last_run_summary": self._last_run_summary,
+            "last_run_summary": [
+                {key: value for key, value in row.items() if key in public_fields}
+                for row in self._last_run_summary
+            ],
         }
 
     async def execute_scrape(self) -> list[dict[str, Any]]:

@@ -1,9 +1,12 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, field_validator, ConfigDict, Field
 
 from app.models.enums import ApplicationStatus
+
+
+from app.schemas.opportunity import OpportunityRead
 
 
 class ApplicationCreate(BaseModel):
@@ -16,6 +19,13 @@ class ApplicationUpdate(BaseModel):
     status: ApplicationStatus | None = None
     notes: str | None = Field(default=None, max_length=5000)
 
+    @field_validator("status")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be cleared")
+        return value
+
 
 class ApplicationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -27,3 +37,4 @@ class ApplicationRead(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+    opportunity: OpportunityRead

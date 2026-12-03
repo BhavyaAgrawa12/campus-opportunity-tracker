@@ -67,6 +67,8 @@ The [project requirements](PRD.md) describe the original scope. [Project progres
 
 ## Deployment
 
-[Render](render.yaml) runs FastAPI and PostgreSQL. The Blueprint allows the production Vercel origin. If you deploy a copy, update `CORS_ORIGINS` to a JSON array with your own frontend origin, without a trailing slash. On [Vercel](vercel.json), set `VITE_API_ORIGIN` to the Render service origin and `VITE_MAILBOX_ENABLED=false` before building. The public deployment disables mailbox ingestion because imported listings go into the shared opportunity feed.
+[Render](render.yaml) runs FastAPI and PostgreSQL. The Blueprint allows the production Vercel origin. If you deploy a copy, update `CORS_ORIGINS` to a JSON array with your own frontend origin, without a trailing slash. On [Vercel](vercel.json), point the root `/api` rewrite at your Render service and set `VITE_MAILBOX_ENABLED=false` before building. The public deployment disables mailbox ingestion because imported listings go into the shared opportunity feed.
 
 Run backend checks with `python -m pytest -q` from `backend`. Build the frontend with `npm run build` from `frontend`.
+
+The authentication limiter uses the client address supplied by the ASGI server. Configure Uvicorn to trust forwarded addresses only from your actual reverse proxy. If every request resolves to the same proxy address, users share its login limit. Run frontend regression tests with `npm test` in `frontend`.

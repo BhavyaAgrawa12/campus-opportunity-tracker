@@ -37,14 +37,17 @@ class OpportunityCreate(BaseModel):
     mode: str | None = Field(default=None, max_length=50)
     source: str = Field(min_length=1, max_length=100)
     source_url: str | None = Field(default=None, max_length=500)
-    application_url: str | None = Field(default=None, max_length=500)
+    application_url: str = Field(min_length=1, max_length=500)
     posted_at: datetime | None = None
     status: OpportunityStatus = OpportunityStatus.active
 
     @field_validator("source_url", "application_url")
     @classmethod
-    def check_urls(cls, v: str | None) -> str | None:
-        return _validate_http_url(v)
+    def check_urls(cls, v: str | None, info) -> str | None:
+        url = _validate_http_url(v)
+        if info.field_name == "application_url" and not url:
+            raise ValueError("An application URL is required")
+        return url
 
 
 class OpportunityUpdate(BaseModel):
@@ -71,8 +74,18 @@ class OpportunityUpdate(BaseModel):
 
     @field_validator("source_url", "application_url")
     @classmethod
-    def check_urls(cls, v: str | None) -> str | None:
-        return _validate_http_url(v)
+    def check_urls(cls, v: str | None, info) -> str | None:
+        url = _validate_http_url(v)
+        if info.field_name == "application_url" and not url:
+            raise ValueError("An application URL is required")
+        return url
+
+    @field_validator("title", "organization", "category", "skills", "source", "application_url", "status")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be cleared")
+        return value
 
 
 class OpportunityRead(BaseModel):

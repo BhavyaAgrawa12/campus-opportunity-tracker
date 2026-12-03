@@ -20,6 +20,8 @@ import { useAuth } from './context/AuthContext';
 
 const mailboxEnabled = import.meta.env.VITE_MAILBOX_ENABLED !== 'false';
 
+import { resolveBookmarks } from './utils/bookmarks';
+
 function computeMatch(opp, user) {
   if (!user) return { matchScore: 0, matchedSkills: [] };
 
@@ -126,8 +128,12 @@ export default function App() {
     expiredScholarships: 0,
   });
 
+  const feedRequest = useRef(0);
+  const listRequest = useRef(0);
+
   // Fetch opportunities
   const fetchOpportunities = useCallback(async () => {
+    const requestId = ++feedRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -144,12 +150,13 @@ export default function App() {
         page_size: 100,
       };
       const res = await api.getOpportunities(params);
-      setOpportunities(res.items || []);
+      if (requestId === feedRequest.current) setOpportunities(res.items || []);
     } catch (err) {
+      if (requestId !== feedRequest.current) return;
       console.error('Failed to load opportunities:', err);
       setError('Could not connect to backend server. Please verify the API is running and try again.');
     } finally {
-      setLoading(false);
+      if (requestId === feedRequest.current) setLoading(false);
     }
   }, [searchQuery, selectedCategory, selectedDomain, selectedLocation, isPaidOnly, statusFilter, sortBy]);
 
@@ -199,12 +206,13 @@ export default function App() {
 
   // Fetch user data (saved and applications) with localStorage fallback
   const fetchUserData = useCallback(async () => {
+    const requestId = ++listRequest.current;
     if (!user) {
       try {
         const guestSaved = JSON.parse(localStorage.getItem('cot_guest_saved') || '[]');
         const guestApps = JSON.parse(localStorage.getItem('cot_guest_apps') || '[]');
-        setSavedItems(guestSaved);
-        setApplications(guestApps);
+        setSavedItems(Array.isArray(guestSaved) ? guestSaved : []);
+        setApplications(Array.isArray(guestApps) ? guestApps : []);
       } catch {
         setSavedItems([]);
         setApplications([]);
@@ -216,6 +224,7 @@ export default function App() {
         api.getSaved().catch(() => []),
         api.getApplications().catch(() => []),
       ]);
+      if (requestId !== listRequest.current) return;
       setSavedItems(savedRes || []);
       setApplications(appsRes || []);
     } catch (err) {
@@ -232,7 +241,10 @@ export default function App() {
   }, [fetchMetrics]);
 
   useEffect(() => {
+    setSavedItems([]);
+    setApplications([]);
     fetchUserData();
+    return () => { listRequest.current += 1; };
   }, [fetchUserData]);
 
   // Keyboard shortcut listener for ⌘K
@@ -256,7 +268,7 @@ export default function App() {
         updated = savedItems.filter((s) => s.opportunity_id !== opp.id);
         showToast(`Removed "${opp.title}" from saved bookmarks.`);
       } else {
-        updated = [...savedItems, { id: `guest-${opp.id}`, opportunity_id: opp.id, saved_at: new Date().toISOString() }];
+        updated = [...savedItems, { id: `guest-${opp.id}`, opportunity_id: opp.id, opportunity: opp, saved_at: new Date().toISOString() }];
         showToast(`Saved "${opp.title}" to local radar.`);
       }
       setSavedItems(updated);
@@ -491,9 +503,9 @@ export default function App() {
     : 0;
 
   // Saved list of full opportunity objects
-  const savedOpportunitiesList = opportunitiesWithMatch.filter((o) =>
-    savedOppIds.has(o.id)
-  );
+  const savedOpportunitiesList = resolveBookmarks(savedItems, opportunitiesWithMatch).map((opp) => ({
+    ...opp, ...computeMatch(opp, user),
+  }));
 
   return (
     <div className="min-h-screen bg-surface font-sans text-on-surface flex flex-col selection:bg-secondary/20 selection:text-secondary w-full max-w-full overflow-x-hidden">

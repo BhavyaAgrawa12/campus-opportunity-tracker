@@ -3,7 +3,9 @@ import os
 import secrets
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.api.deps import (
     CSRF_COOKIE_NAME,
@@ -83,55 +85,39 @@ def _clear_auth_cookies(response: Response, request: Request) -> None:
 
 
 def _extract_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        first_hop = forwarded.split(",")[0].strip()
-        if first_hop:
-            return first_hop
     return request.client.host if request.client else "unknown"
 
 
 def _check_auth_rate_limit(request: Request, db: DbDep) -> None:
     client_host = _extract_client_ip(request)
-    if client_host == "testclient":
-        return
 
     now = datetime.now(timezone.utc)
-    # Opportunistically prune expired rate-limit entries
-    db.execute(delete(AuthRateLimit).where(AuthRateLimit.window_expires_at <= now))
-
     key = f"auth:{client_host[:100]}"
-    entry = db.get(AuthRateLimit, key)
-    if entry is None:
-        db.add(
-            AuthRateLimit(
-                key=key,
-                count=1,
-                window_expires_at=now + timedelta(seconds=_AUTH_WINDOW_SECONDS),
-            )
-        )
-        db.commit()
-        return
-
-    expires_at = entry.window_expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-
-    if expires_at <= now:
-        entry.count = 1
-        entry.window_expires_at = now + timedelta(seconds=_AUTH_WINDOW_SECONDS)
-        db.commit()
-        return
-
-    if entry.count >= _AUTH_MAX_ATTEMPTS:
+    deadline = now + timedelta(seconds=_AUTH_WINDOW_SECONDS)
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    expired = AuthRateLimit.window_expires_at <= now
+    # Atomic upsert keeps parallel attempts in the same window and counter.
+    stmt = insert(AuthRateLimit).values(key=key, count=1, window_expires_at=deadline)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[AuthRateLimit.key],
+        set_={
+            "count": case((expired, 1), else_=AuthRateLimit.count + 1),
+            "window_expires_at": case((expired, deadline), else_=AuthRateLimit.window_expires_at),
+        },
+        where=expired | (AuthRateLimit.count < _AUTH_MAX_ATTEMPTS),
+    ).returning(AuthRateLimit.count)
+    accepted = db.scalar(stmt)
+    if accepted is None:
+        expires_at = db.scalar(select(AuthRateLimit.window_expires_at).where(AuthRateLimit.key == key))
+        db.rollback()
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
         retry_after = max(1, int((expires_at - now).total_seconds()))
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many authentication attempts. Please wait a minute and try again.",
             headers={"Retry-After": str(retry_after)},
         )
-
-    entry.count += 1
     db.commit()
 
 
@@ -180,6 +166,7 @@ def login(
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if (
         user is None
+        or not user.is_active
         or len(payload.password.encode("utf-8")) > 72
         or not verify_password(payload.password, user.password_hash)
     ):

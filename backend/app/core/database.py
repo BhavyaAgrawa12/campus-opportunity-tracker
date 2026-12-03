@@ -5,7 +5,7 @@ from app.core.config import settings
 
 database_url = settings.DATABASE_URL
 if database_url.startswith(("postgres://", "postgresql://")):
-    database_url = database_url.replace("://", "+psycopg://", 1)
+    database_url = "postgresql+psycopg://" + database_url.split("://", 1)[1]
 
 engine = create_engine(
     database_url,

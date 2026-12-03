@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
 
+function csvCell(value) {
+  const text = String(value ?? '');
+  const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
 const STAGES = [
   { id: 'saved', label: 'Saved / Radar', dotColor: 'bg-outline' },
   { id: 'applied', label: 'Applied', dotColor: 'bg-secondary' },
@@ -66,23 +72,20 @@ export default function ApplicationTracker({
     const rows = applications.map((app) => {
       const opp = app.opportunity || {};
       return [
-        `"${(opp.organization || '').replace(/"/g, '""')}"`,
-        `"${(opp.title || '').replace(/"/g, '""')}"`,
-        `"${(opp.category || '').replace(/"/g, '""')}"`,
-        `"${(app.status || '').replace(/"/g, '""')}"`,
-        `"${app.applied_at ? new Date(app.applied_at).toLocaleDateString('en-IN') : ''}"`,
-        `"${(app.notes || '').replace(/"/g, '""')}"`,
-        `"${(opp.application_url || '').replace(/"/g, '""')}"`,
-      ].join(',');
+        opp.organization, opp.title, opp.category, app.status,
+        app.applied_at ? new Date(app.applied_at).toLocaleDateString('en-IN') : '',
+        app.notes, opp.application_url,
+      ].map(csvCell).join(',');
     });
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csv = [headers.join(','), ...rows].join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', `campus-applications-pipeline-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Group applications by stage

@@ -263,7 +263,7 @@ def test_db_auth_rate_limiter_and_revoked_token_pruning(client):
     from app.models.rate_limit import AuthRateLimit
     from app.models.revoked_token import RevokedToken
 
-    # Simulate 25 failed login attempts from same forwarded IP
+    # Simulate 25 failed login attempts from the same client
     ip_headers = {"X-Forwarded-For": "203.0.113.42"}
     for _ in range(25):
         r = client.post(
@@ -286,7 +286,7 @@ def test_db_auth_rate_limiter_and_revoked_token_pruning(client):
     db_gen = app.dependency_overrides[get_db]()
     db = next(db_gen)
     try:
-        entry = db.get(AuthRateLimit, "auth:203.0.113.42")
+        entry = db.get(AuthRateLimit, "auth:testclient")
         assert entry is not None
         entry.window_expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
         db.add(

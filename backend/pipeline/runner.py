@@ -103,6 +103,8 @@ def ingest_drafts(drafts: list[OpportunityDraft], db) -> tuple[int, int, int]:
 
         if existing:
             duplicates += 1
+            if existing.status == OpportunityStatus.removed:
+                continue
             # Update freshest fields
             existing.description = draft.description or existing.description
             existing.deadline = draft.deadline or existing.deadline
@@ -137,6 +139,7 @@ def ingest_drafts(drafts: list[OpportunityDraft], db) -> tuple[int, int, int]:
                 status=OpportunityStatus.expired if is_expired else OpportunityStatus.active,
             )
             db.add(new_opp)
+            db.flush()  # SessionLocal disables autoflush. Dedup the next draft against this one.
             added += 1
 
     return added, duplicates, errors

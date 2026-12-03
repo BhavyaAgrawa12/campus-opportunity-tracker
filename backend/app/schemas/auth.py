@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, field_validator, ConfigDict, EmailStr, Field
 
 from app.models.enums import UserRole
 
@@ -27,6 +27,13 @@ class UserUpdate(BaseModel):
     education: str | None = Field(default=None, max_length=200)
     preferred_role: str | None = Field(default=None, max_length=120)
     remote_preference: bool | None = None
+
+    @field_validator("name", "skills")
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be cleared")
+        return value
 
 
 class UserLogin(BaseModel):
