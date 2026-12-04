@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api/client';
 
-export default function CrawlerTopologyView({ onSyncCompleted }) {
+export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
   const [sources, setSources] = useState([]);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -17,10 +17,10 @@ export default function CrawlerTopologyView({ onSyncCompleted }) {
     try {
       const [srcRes, logsRes] = await Promise.all([
         api.getSources(),
-        api.getScraperLogs().catch((err) => {
+        isAdmin ? api.getScraperLogs().catch((err) => {
           if (err.status === 401 || err.status === 403) return [];
           throw err;
-        }),
+        }) : [],
       ]);
       setSources(srcRes || []);
       setLogs(logsRes || []);
@@ -34,7 +34,7 @@ export default function CrawlerTopologyView({ onSyncCompleted }) {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [isAdmin]);
 
   const showBanner = (text, type = 'success', duration = 3500) => {
     setBanner({ text, type });

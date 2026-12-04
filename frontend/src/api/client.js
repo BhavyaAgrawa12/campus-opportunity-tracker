@@ -78,6 +78,12 @@ function manualCard(entry) {
   };
 }
 
+async function scraperControl(action, method, sourceName) {
+  const controls = await request('/scrapers/controls');
+  const path = controls[action].replace('{source}', encodeURIComponent(sourceName || ''));
+  return request(path, { method });
+}
+
 export const api = {
   // Auth
   login: (email, password) =>
@@ -160,12 +166,12 @@ export const api = {
 
   // 24-hr Scraper & Sync (both names supported)
   getScraperStatus: () => request('/scrapers/status'),
-  triggerScrape: () => request('/scrapers/refresh', { method: 'POST' }),
-  triggerScraperSync: () => request('/scrapers/refresh', { method: 'POST' }),
-  getScraperLogs: () => request('/scrapers/logs'),
+  triggerScrape: () => scraperControl('refresh', 'POST'),
+  triggerScraperSync: () => scraperControl('refresh', 'POST'),
+  getScraperLogs: () => scraperControl('logs', 'GET'),
   getSources: () => request('/scrapers'),
   toggleScraperSource: (sourceName) =>
-    request(`/scrapers/${sourceName}/toggle`, { method: 'PATCH' }),
+    scraperControl('toggle', 'PATCH', sourceName),
 
   // Email Mailbox Integration (both names supported)
   getEmailAccounts: () => request('/email/accounts'),

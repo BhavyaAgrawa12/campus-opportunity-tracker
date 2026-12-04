@@ -1,7 +1,6 @@
 # Campus Opportunity Tracker
 
 [![Open the live dashboard](https://img.shields.io/badge/Live_dashboard-Vercel-18181b?style=for-the-badge&logo=vercel)](https://campus-opportunity-tracker.vercel.app)
-[![Browse the API docs](https://img.shields.io/badge/API_docs-FastAPI-007e72?style=for-the-badge&logo=fastapi)](https://campus-opportunity-api.onrender.com/docs)
 
 A minor project by Bhavya Agrawal. I built it to bring internships, jobs, hackathons and application deadlines into one place instead of keeping them in different tabs and spreadsheets.
 

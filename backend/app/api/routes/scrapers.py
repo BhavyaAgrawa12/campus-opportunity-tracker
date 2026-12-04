@@ -3,9 +3,11 @@ from __future__ import annotations
 import time
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import desc, select
 
+from app.models.admin_action import AdminAction
 from app.api.deps import CurrentAdmin, DbDep
 from app.core.scheduler import scraper_scheduler
 from app.models.enums import SourceStatus, SourceType
@@ -18,6 +20,15 @@ _MANUAL_REFRESH_COOLDOWN_SECONDS = 300
 _last_manual_refresh_at: float | None = None
 
 
+@router.get("/controls")
+def scraper_controls(current_admin: CurrentAdmin):
+    return JSONResponse(
+        {"refresh": "/scrapers/refresh", "logs": "/scrapers/logs",
+         "toggle": "/scrapers/{source}/toggle"},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
 @router.get("/status")
 def get_scraper_status() -> dict:
     """Get real-time operational status, countdown timer until next 24-hr run, and active sources."""
@@ -25,7 +36,7 @@ def get_scraper_status() -> dict:
 
 
 @router.post("/refresh")
-async def refresh_all_scrapers(current_admin: CurrentAdmin) -> dict:
+async def refresh_all_scrapers(current_admin: CurrentAdmin, db: DbDep) -> dict:
     """Trigger an immediate scraping execution across all adapters (admin-only with cooldown)."""
     global _last_manual_refresh_at
 
@@ -47,6 +58,8 @@ async def refresh_all_scrapers(current_admin: CurrentAdmin) -> dict:
                 headers={"Retry-After": str(remaining)},
             )
 
+    db.add(AdminAction(actor_id=current_admin.id, action='scrape.request', target='all'))
+    db.commit()
     _last_manual_refresh_at = now
     results = await scraper_scheduler.execute_scrape()
     total_found = sum(r.get("records_found", 0) for r in results)
@@ -127,6 +140,7 @@ def toggle_source(source_name: str, db: DbDep, current_admin: CurrentAdmin) -> d
             detail=f"Source '{source_name}' not found",
         )
     source.status = SourceStatus.disabled if source.status == SourceStatus.active else SourceStatus.active
+    db.add(AdminAction(actor_id=current_admin.id, action='source.' + source.status.value, target=source_name))
     db.commit()
     db.refresh(source)
     return {
@@ -172,7 +186,7 @@ def list_scraping_logs(
 
 @router.post("/trigger/{source_name}")
 def trigger_scraper(
-    source_name: str, background_tasks: BackgroundTasks, current_admin: CurrentAdmin
+    source_name: str, background_tasks: BackgroundTasks, current_admin: CurrentAdmin, db: DbDep
 ) -> dict:
     """Trigger an immediate scraping execution for a specified adapter."""
     if source_name not in ADAPTER_REGISTRY:
@@ -182,6 +196,8 @@ def trigger_scraper(
         )
 
     # Run in background task
+    db.add(AdminAction(actor_id=current_admin.id, action='scrape.request', target=source_name))
+    db.commit()
     background_tasks.add_task(run_adapter_pipeline, source_name)
     return {
         "status": "triggered",
@@ -190,8 +206,10 @@ def trigger_scraper(
 
 
 @router.post("/trigger-all")
-def trigger_all(background_tasks: BackgroundTasks, current_admin: CurrentAdmin) -> dict:
+def trigger_all(background_tasks: BackgroundTasks, current_admin: CurrentAdmin, db: DbDep) -> dict:
     """Trigger immediate execution for all active scraper adapters."""
+    db.add(AdminAction(actor_id=current_admin.id, action='scrape.request', target='all'))
+    db.commit()
     background_tasks.add_task(run_all_scrapers)
     return {
         "status": "triggered",

@@ -6,6 +6,7 @@ from sqlalchemy import and_, cast, func, or_, select, String
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
+from app.models.admin_action import AdminAction
 from app.api.deps import CurrentUser, DbDep
 from app.models.enums import (
     OpportunityCategory,
@@ -292,6 +293,8 @@ def create_opportunity(
         _require_admin_or_coordinator(current_user)
     opp = Opportunity(**payload.model_dump())
     db.add(opp)
+    db.flush()
+    db.add(AdminAction(actor_id=current_user.id, action='listing.create', target=str(opp.id)))
     db.commit()
     db.refresh(opp)
     return opp
@@ -310,6 +313,7 @@ def update_opportunity(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(opp, key, value)
+    db.add(AdminAction(actor_id=current_user.id, action='listing.update', target=str(opp.id)))
     db.commit()
     db.refresh(opp)
     return opp
@@ -323,5 +327,6 @@ def delete_opportunity(
     opp = db.get(Opportunity, opportunity_id)
     if opp is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
+    db.add(AdminAction(actor_id=current_user.id, action='listing.delete', target=str(opp.id)))
     db.delete(opp)
     db.commit()

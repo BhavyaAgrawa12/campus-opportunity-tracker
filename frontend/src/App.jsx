@@ -778,7 +778,7 @@ export default function App() {
 
           {/* VIEW 4: Scraper Health & Crawler Topology View */}
           {activeTab === 'scrapers' && (
-            <CrawlerTopologyView onSyncCompleted={handleSyncCompleted} />
+            <CrawlerTopologyView isAdmin={user?.role === "admin"} onSyncCompleted={handleSyncCompleted} />
           )}
         </main>
       </div>

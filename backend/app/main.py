@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
@@ -21,12 +24,26 @@ async def lifespan(_: FastAPI):
     await scraper_scheduler.stop()
 
 
-app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
+production = settings.ENVIRONMENT.lower() == "production" or os.getenv("RENDER", "").lower() == "true"
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan,
+              openapi_url=None if production else "/openapi.json")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # FastAPI's default error body includes submitted input, including passwords.
+    errors = [{"loc": error["loc"], "type": error["type"], "msg": "Invalid value"}
+              for error in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
 
 
 @app.middleware("http")
 async def add_security_headers(request, call_next):
-    response = await call_next(request)
+    media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if media_type in {"text/xml", "application/xml"} or media_type.endswith("+xml"):
+        response = JSONResponse({"detail": "XML requests are unsupported"}, status_code=415)
+    else:
+        response = await call_next(request)
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
