@@ -30,6 +30,7 @@ async def lifespan(_: FastAPI):
 
 production = settings.ENVIRONMENT.lower() == "production" or os.getenv("RENDER", "").lower() == "true"
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan,
+              telemetry={"logs": False},
               openapi_url=None if production else "/openapi.json")
 
 
