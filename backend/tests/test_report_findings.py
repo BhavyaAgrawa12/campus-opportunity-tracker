@@ -187,18 +187,23 @@ def test_login_hash_check_for_known_and_unknown_accounts(client, monkeypatch):
     assert check.call_count == 2
 
 
-def test_verification_delivery_uses_backend_key(monkeypatch):
+@pytest.mark.parametrize(("purpose", "heading"), [("register", "Verify your email"), ("reset", "Reset your password")])
+def test_verification_delivery_uses_backend_key(monkeypatch, purpose, heading):
     from app.api.routes import auth
     monkeypatch.setattr(settings, "RESEND_API_KEY", "test-only")
     monkeypatch.setattr(settings, "EMAIL_FROM", "campus@example.org")
     post = Mock()
     monkeypatch.setattr(auth.httpx, "post", post)
-    auth.send_code("user@example.org", "reset", "fixture-code")
+    auth.send_code("user@example.org", purpose, "fixture-code")
     args, kwargs = post.call_args
     assert args == ("https://api.resend.com/emails",)
     assert kwargs["headers"]["Authorization"] == "Bearer test-only"
     assert kwargs["json"]["to"] == ["user@example.org"]
-    assert "fixture-code" in kwargs["json"]["text"]
+    assert heading in kwargs["json"]["subject"]
+    for version in ("html", "text"):
+        body = kwargs["json"][version]
+        assert body.count("fixture-code") == 1
+        assert heading in body and "10 minutes" in body
     assert "test-only" not in str(kwargs["json"])
 
 

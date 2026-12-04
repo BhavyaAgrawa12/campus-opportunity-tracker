@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
 import httpx
 from app.models.email_proof import EmailProof
+from html import escape
 import hashlib
 import os
 import secrets
@@ -143,13 +144,29 @@ class PasswordReset(BaseModel):
 def send_code(email: str, purpose: str, code: str):
     if not settings.RESEND_API_KEY or not settings.EMAIL_FROM:
         raise HTTPException(503, "Account email delivery is unavailable")
+    registration = purpose == "register"
+    heading = "Verify your email" if registration else "Reset your password"
+    action = "finish creating your account" if registration else "reset your password"
+    subject = f"{heading} for Campus Opportunity Tracker"
+    instruction = f"Enter this code in Campus Opportunity Tracker to {action}."
+    expiry = "This code expires in 10 minutes and can be used once."
+    footer = "If you didn’t request this code, you can ignore this email."
+    text = f"{heading}\n\n{instruction}\n\n{code}\n\n{expiry} Keep it private.\n\n{footer}"
+    html = f"""<div style="background:#f4f6fa;padding:24px 12px;font:16px Arial,sans-serif;color:#202938">
+      <div style="max-width:460px;margin:auto;padding:24px;background:#ffffff;border:1px solid #d8dee8;border-radius:12px">
+        <p style="margin:0;color:#775009;font-size:14px;font-weight:bold">Campus Opportunity Tracker</p>
+        <h1 style="margin:20px 0 12px;font-size:24px">{heading}</h1>
+        <p style="line-height:1.5">{instruction}</p>
+        <p style="background:#fff5db;padding:16px 4px;text-align:center;font:bold 20px monospace;letter-spacing:1px">{escape(code)}</p>
+        <p style="font-size:14px;line-height:1.5">{expiry} Keep it private.</p>
+        <p style="border-top:1px solid #d8dee8;padding-top:16px;color:#536075;font-size:13px">{footer}</p>
+      </div></div>"""
     try:
         result = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
             json={"from": settings.EMAIL_FROM, "to": [email],
-                  "subject": "Campus Opportunity Tracker verification",
-                  "text": f"Your {purpose} code is {code}. It expires in 10 minutes."},
+                  "subject": subject, "text": text, "html": html},
             timeout=10,
         )
         result.raise_for_status()
