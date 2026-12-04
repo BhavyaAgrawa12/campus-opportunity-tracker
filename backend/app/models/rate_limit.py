@@ -11,4 +11,4 @@ class AuthRateLimit(Base):
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    window_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

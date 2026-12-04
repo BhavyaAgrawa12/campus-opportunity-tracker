@@ -103,17 +103,7 @@ def ingest_drafts(drafts: list[OpportunityDraft], db) -> tuple[int, int, int]:
 
         if existing:
             duplicates += 1
-            if existing.status == OpportunityStatus.removed:
-                continue
-            # Update freshest fields
-            existing.description = draft.description or existing.description
-            existing.deadline = draft.deadline or existing.deadline
-            existing.skills = draft.skills or existing.skills
-            existing.prize = draft.prize or existing.prize
-            if existing.deadline and existing.deadline < date.today():
-                existing.status = OpportunityStatus.expired
-            else:
-                existing.status = OpportunityStatus.active
+            continue
         else:
             is_expired = bool(draft.deadline and draft.deadline < date.today())
             new_opp = Opportunity(

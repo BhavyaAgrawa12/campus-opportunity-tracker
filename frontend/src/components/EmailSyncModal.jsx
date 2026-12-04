@@ -69,7 +69,7 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
       const dups = res?.data?.duplicates ?? 0;
       setMessage(
         res?.message ||
-          `Simulation Ingested: ${added} new (${dups} updated) opportunities parsed strictly from Poornima [Nomination] tagged emails.`
+          `Simulation Ingested: ${added} new (${dups} duplicates) opportunities parsed strictly from Poornima [Nomination] tagged emails.`
       );
       if (onSyncComplete) onSyncComplete();
     } catch (err) {

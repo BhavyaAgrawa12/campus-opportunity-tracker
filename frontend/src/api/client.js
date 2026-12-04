@@ -85,6 +85,8 @@ async function scraperControl(action, method, sourceName) {
 }
 
 export const api = {
+  requestCode: (email, purpose) => request("/auth/email-code", { method: "POST", body: JSON.stringify({email, purpose}) }),
+  resetPassword: (payload) => request("/auth/reset-password", {method: "POST", body: JSON.stringify(payload)}),
   // Auth
   login: (email, password) =>
     request('/auth/login', {

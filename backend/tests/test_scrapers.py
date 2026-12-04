@@ -137,7 +137,7 @@ def test_scrapers_api_list_and_logs(client):
 
     reg_resp = client.post(
         "/api/auth/register",
-        json={"name": "Admin", "email": "admin.logs@poornima.edu.in", "password": "secret123!"},
+        json={"name": "Admin", "email": "admin.logs@poornima.edu.in", "password": "secure-test-secret123!"},
     )
     db_gen = app.dependency_overrides[get_db]()
     db = next(db_gen)
@@ -153,7 +153,7 @@ def test_scrapers_api_list_and_logs(client):
 
     logs_resp = client.get(
         "/api/scrapers/logs",
-        headers={"Authorization": f"Bearer {reg_resp.json()['access_token']}"},
+        headers={"Authorization": f"Bearer {reg_resp.cookies['cot_session']}"},
     )
     assert logs_resp.status_code == 200
     assert isinstance(logs_resp.json(), list)
@@ -216,11 +216,11 @@ def test_scrapers_refresh_api(client, monkeypatch):
         json={
             "name": "Sync User",
             "email": "sync.user@poornima.edu.in",
-            "password": "secret123!",
+            "password": "secure-test-secret123!",
             "role": "student",
         },
     )
-    token = reg_resp.json()["access_token"]
+    token = reg_resp.cookies["cot_session"]
     headers = {"Authorization": f"Bearer {token}"}
     assert client.post("/api/scrapers/refresh", headers=headers).status_code == 403
 

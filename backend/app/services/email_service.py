@@ -6,6 +6,7 @@ import ipaddress
 import logging
 import re
 import socket
+import ssl
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_CAMPUS_EMAILS = [
     """From: Poornima Training & Placement Cell <placement@poornima.edu.in>
-To: 2023csbhavya14015@poornima.edu.in
+To: student@example.org
 Subject: [Urgent Drive] TCS CodeVita Season 13 - Global Coding Contest & Direct Job Interviews
 Date: Thu, 24 Sep 2026 10:15:00 +0530
 Content-Type: text/plain; charset="utf-8"
@@ -53,7 +54,7 @@ Regards,
 TPO Cell, Poornima Group of Institutions, Jaipur
 """,
     """From: Poornima Innovation & Incubation Council <hackathons@poornima.edu.in>
-To: 2023csbhavya14015@poornima.edu.in
+To: student@example.org
 Subject: [Nomination] Smart Rajasthan Student Hackathon 2026 - Rs. 10 Lakh Prize Pool
 Date: Wed, 23 Sep 2026 14:30:00 +0530
 Content-Type: text/plain; charset="utf-8"
@@ -80,7 +81,7 @@ Innovation & Hackathon Cell
 Poornima Campus, Jaipur
 """,
     """From: Placement Officer <tpo@poornima.edu.in>
-To: 2023csbhavya14015@poornima.edu.in
+To: student@example.org
 Subject: Campus Internship Recruitment: Google Summer of Code (GSoC) 2026 Mentorship & Internship Drive
 Date: Tue, 22 Sep 2026 09:00:00 +0530
 Content-Type: text/plain; charset="utf-8"
@@ -152,7 +153,7 @@ def is_email_tagged_with(raw_email_str: str, tag: str = "Nomination") -> bool:
     return False
 
 
-def validate_imap_target(imap_server: str, imap_port: int) -> None:
+def validate_imap_target(imap_server: str, imap_port: int) -> str:
     """Validate IMAP server hostname and port to prevent SSRF against local/private networks."""
     host = (imap_server or "").strip().lower()
     if not host or any(ch.isspace() for ch in host) or len(host) > 253:
@@ -162,53 +163,44 @@ def validate_imap_target(imap_server: str, imap_port: int) -> None:
     if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError("Internal or loopback IMAP hosts are not permitted.")
 
-    # Reject raw private/loopback/link-local IP literals immediately
     try:
-        ip_obj = ipaddress.ip_address(host.strip("[]"))
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_multicast
-            or ip_obj.is_reserved
-            or ip_obj.is_unspecified
-        ):
-            raise ValueError("Private or loopback IP addresses are not permitted.")
-        return
-    except ValueError as exc:
-        if "not permitted" in str(exc):
-            raise
-
-    # Resolve hostname and ensure no target address is private/internal
-    try:
-        addr_infos = socket.getaddrinfo(host, imap_port, type=socket.SOCK_STREAM)
-    except socket.gaierror:
-        # Allow creation if DNS is temporarily unavailable during offline unit tests,
-        # while connection time will re-verify before opening socket.
-        return
-
-    for _, _, _, _, sockaddr in addr_infos:
-        resolved_ip = ipaddress.ip_address(sockaddr[0])
-        if (
-            resolved_ip.is_private
-            or resolved_ip.is_loopback
-            or resolved_ip.is_link_local
-            or resolved_ip.is_multicast
-            or resolved_ip.is_reserved
-            or resolved_ip.is_unspecified
-        ):
+        addresses = socket.getaddrinfo(host, imap_port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError("IMAP host could not be resolved.") from exc
+    for _, _, _, _, sockaddr in addresses:
+        ip = ipaddress.ip_address(sockaddr[0])
+        if not ip.is_global or ip.is_multicast:
             raise ValueError("IMAP host resolves to a restricted internal IP address.")
+    if not addresses:
+        raise ValueError("IMAP host could not be resolved.")
+    return addresses[0][4][0]
+
+
+class VerifiedIMAP(imaplib.IMAP4_SSL):
+    def _create_socket(self, timeout):
+        address = validate_imap_target(self.host, self.port)
+        sock = socket.create_connection((address, self.port), timeout)
+        try:
+            return self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+        except BaseException:
+            sock.close()
+            raise
 
 
 def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
     """Connect to the designated mailbox using IMAP over TLS/SSL (port 993) and fetch RFC822 messages filtered strictly by the Nomination tag."""
-    validate_imap_target(account.imap_server, account.imap_port)
+    tag = (account.mailbox_folder or "Nomination").strip()
+    if not re.fullmatch(r"[A-Za-z0-9 _/-]{1,80}", tag):
+        raise ValueError("Invalid mailbox folder")
+    for entry in account.sender_allowlist or []:
+        if entry.active and not re.fullmatch(r"[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+", entry.sender_email):
+            raise ValueError("Invalid mailbox sender")
     decrypted_password = decrypt_secret(account.password_encrypted)
     raw_emails: list[str] = []
 
     try:
         # Port 993 SSL/TLS connection
-        client = imaplib.IMAP4_SSL(account.imap_server, port=account.imap_port, timeout=15)
+        client = VerifiedIMAP(account.imap_server, ssl_context=ssl.create_default_context(), port=account.imap_port, timeout=15)
         client.login(account.username, decrypted_password)
     except Exception as exc:
         logger.error(f"IMAP authentication failed for {account.email}: {exc}")

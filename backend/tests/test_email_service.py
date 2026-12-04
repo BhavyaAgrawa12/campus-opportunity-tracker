@@ -10,12 +10,12 @@ def _register(client):
         json={
             "name": "Bhavya",
             "email": email,
-            "password": "secret123!",
+            "password": "secure-test-secret123!",
             "role": "student",
         },
     )
     assert resp.status_code == 201, resp.text
-    return resp.json()["access_token"]
+    return resp.cookies["cot_session"]
 
 
 def _headers(token):
@@ -29,6 +29,10 @@ def test_email_api_demo_sync(client):
     token = _register(client)
     headers = _headers(token)
 
+    res = client.post("/api/email/sync-demo", headers=headers)
+    assert res.status_code == 403
+    from test_admin_scrapers import _register as register_admin
+    headers = _headers(register_admin(client, role="admin"))
     res = client.post("/api/email/sync-demo", headers=headers)
     assert res.status_code == 200
     data = res.json()
@@ -57,6 +61,9 @@ def test_email_api_ingest_raw(client):
     headers = _headers(token)
 
     res = client.post("/api/email/ingest-raw", json=payload, headers=headers)
+    assert res.status_code == 403
+    from test_admin_scrapers import _register as register_admin
+    res = client.post("/api/email/ingest-raw", json=payload, headers=_headers(register_admin(client, role="admin")))
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "success"
@@ -70,18 +77,18 @@ def test_email_account_management(client):
 
     # Create email account
     payload = {
-        "email": "2023csbhavya14015@poornima.edu.in",
+        "email": "student@example.org",
         "provider": "gmail",
-        "imap_server": "imap.gmail.com",
+        "imap_server": "8.8.8.8",
         "imap_port": 993,
-        "username": "2023csbhavya14015@poornima.edu.in",
+        "username": "student@example.org",
         "password": "sample-secret-app-password",
         "mailbox_folder": "INBOX",
     }
     res = client.post("/api/email/accounts", json=payload, headers=headers)
     assert res.status_code == 201
     acc = res.json()
-    assert acc["email"] == "2023csbhavya14015@poornima.edu.in"
+    assert acc["email"] == "student@example.org"
     account_id = acc["id"]
 
     # List email accounts

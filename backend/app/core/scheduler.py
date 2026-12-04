@@ -80,6 +80,8 @@ class ScraperScheduler:
             with SessionLocal() as db:
                 sources = db.scalars(select(Source).order_by(Source.name)).all()
                 for s in sources:
+                    if "@" in s.name:
+                        continue
                     sources_info.append(
                         {
                             "name": s.name,
@@ -101,7 +103,7 @@ class ScraperScheduler:
             "sources": sources_info,
             "last_run_summary": [
                 {key: value for key, value in row.items() if key in public_fields}
-                for row in self._last_run_summary
+                for row in self._last_run_summary if "@" not in str(row.get("source", ""))
             ],
         }
 

@@ -105,6 +105,8 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
     )
     if latest_log and latest_log.records_added > 0:
         source_name = latest_log.source.name if latest_log.source else "Scraper"
+        if "@" in source_name:
+            source_name = "Placement mailbox"
         notifications.append({
             "id": f"system-sync-{latest_log.id}",
             "type": "system",

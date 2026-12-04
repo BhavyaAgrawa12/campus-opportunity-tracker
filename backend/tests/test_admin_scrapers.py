@@ -16,7 +16,7 @@ def _register(client, role="student"):
         json={
             "name": "Test User",
             "email": email,
-            "password": "secret123!",
+            "password": "secure-test-secret123!",
         },
     )
     assert resp.status_code == 201, resp.text
@@ -32,7 +32,7 @@ def _register(client, role="student"):
                 next(db_gen)
             except StopIteration:
                 pass
-    return resp.json()["access_token"]
+    return resp.cookies["cot_session"]
 
 
 def _headers(token):

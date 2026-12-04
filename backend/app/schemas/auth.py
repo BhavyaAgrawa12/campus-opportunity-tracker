@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, field_validator, ConfigDict, EmailStr, Field
@@ -9,10 +10,11 @@ from app.models.enums import UserRole
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=72)
+    verification_code: str | None = Field(default=None, max_length=64)
+    password: str = Field(min_length=12, max_length=72)
     role: UserRole = UserRole.student
     domain: str | None = Field(default=None, max_length=100)
-    skills: list[str] = Field(default_factory=list)
+    skills: list[Annotated[str, Field(max_length=80)]] = Field(default_factory=list, max_length=32)
     location: str | None = Field(default=None, max_length=120)
     education: str | None = Field(default=None, max_length=200)
     preferred_role: str | None = Field(default=None, max_length=120)
@@ -22,7 +24,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     domain: str | None = Field(default=None, max_length=100)
-    skills: list[str] | None = None
+    skills: list[Annotated[str, Field(max_length=80)]] | None = Field(default=None, max_length=32)
     location: str | None = Field(default=None, max_length=120)
     education: str | None = Field(default=None, max_length=200)
     preferred_role: str | None = Field(default=None, max_length=120)
@@ -59,6 +61,4 @@ class UserRead(BaseModel):
 
 
 class Token(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
     csrf_token: str | None = None

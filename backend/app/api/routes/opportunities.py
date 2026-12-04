@@ -1,8 +1,10 @@
+from typing import Annotated
+from pydantic import Field
 from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import and_, cast, func, or_, select, String
+from sqlalchemy import and_, case, cast, func, or_, select, String
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
@@ -32,13 +34,10 @@ def _require_admin_or_coordinator(user: User) -> None:
 def get_opportunity_metrics(db: DbDep) -> dict:
     """Returns dynamic counts for opportunities categorized by type and status."""
     today = date.today()
-    all_opps = db.scalars(
-        select(Opportunity).where(Opportunity.status != OpportunityStatus.removed)
-    ).all()
-
-    total = len(all_opps)
-    live_total = 0
-    expired_total = 0
+    expired = or_(Opportunity.status == OpportunityStatus.expired, Opportunity.deadline < today)
+    counts = db.execute(select(Opportunity.category, func.count(), func.sum(case((expired, 1), else_=0)))
+                        .where(Opportunity.status != OpportunityStatus.removed).group_by(Opportunity.category))
+    total = live_total = expired_total = 0
     by_category: dict[str, dict[str, int]] = {
         "hackathon": {"total": 0, "live": 0, "expired": 0},
         "internship": {"total": 0, "live": 0, "expired": 0},
@@ -47,21 +46,11 @@ def get_opportunity_metrics(db: DbDep) -> dict:
         "workshop": {"total": 0, "live": 0, "expired": 0},
     }
 
-    for opp in all_opps:
-        cat_key = opp.category.value if hasattr(opp.category, "value") else str(opp.category)
-        if cat_key not in by_category:
-            by_category[cat_key] = {"total": 0, "live": 0, "expired": 0}
-
-        is_expired = (opp.status == OpportunityStatus.expired) or (
-            opp.deadline is not None and opp.deadline < today
-        )
-        by_category[cat_key]["total"] += 1
-        if is_expired:
-            expired_total += 1
-            by_category[cat_key]["expired"] += 1
-        else:
-            live_total += 1
-            by_category[cat_key]["live"] += 1
+    for category, count, expired_count in counts:
+        by_category[category.value] = {"total": count, "live": count - expired_count, "expired": expired_count}
+        total += count
+        live_total += count - expired_count
+        expired_total += expired_count
 
     return {
         "total": total,
@@ -175,7 +164,7 @@ def _apply_domain_filter(stmt, domain: str):
                 skills_str.ilike("%flutter%"),
             )
         )
-    return stmt.where(Opportunity.domain.ilike(f"%{domain}%"))
+    return stmt.where(Opportunity.domain.icontains(domain, autoescape=True))
 
 
 @router.get("", response_model=OpportunityList)
@@ -184,11 +173,11 @@ def list_opportunities(
     category: OpportunityCategory | None = None,
     status_: OpportunityStatus | None = Query(default=None, alias="status"),
     status_filter: str = Query(default="live", pattern="^(live|expired|all)$"),
-    domain: str | None = None,
-    source: str | None = None,
-    location: str | None = None,
+    domain: str | None = Query(default=None, max_length=120),
+    source: str | None = Query(default=None, max_length=120),
+    location: str | None = Query(default=None, max_length=120),
     q: str | None = Query(default=None, max_length=200),
-    skills: list[str] | None = Query(default=None),
+    skills: list[Annotated[str, Field(max_length=80)]] | None = Query(default=None, max_length=32),
     is_paid: bool | None = None,
     deadline_before: date | None = None,
     deadline_after: date | None = None,
@@ -226,7 +215,7 @@ def list_opportunities(
         if location.lower() == "remote":
             stmt = stmt.where(or_(Opportunity.location.ilike("%remote%"), Opportunity.mode.ilike("%remote%")))
         else:
-            stmt = stmt.where(Opportunity.location.ilike(f"%{location}%"))
+            stmt = stmt.where(Opportunity.location.icontains(location, autoescape=True))
     if is_paid is not None:
         stmt = stmt.where(Opportunity.is_paid == is_paid)
     if deadline_before is not None:
@@ -235,17 +224,17 @@ def list_opportunities(
         stmt = stmt.where(Opportunity.deadline >= deadline_after)
     if skills:
         for skill in skills:
-            stmt = stmt.where(cast(Opportunity.skills, String).ilike(f"%{skill}%"))
+            stmt = stmt.where(cast(Opportunity.skills, String).icontains(skill, autoescape=True))
     if q:
-        like = f"%{q.strip()}%"
+        term = q.strip()
         stmt = stmt.where(
             or_(
-                Opportunity.title.ilike(like),
-                Opportunity.organization.ilike(like),
-                Opportunity.description.ilike(like),
-                Opportunity.domain.ilike(like),
-                Opportunity.location.ilike(like),
-                cast(Opportunity.skills, String).ilike(like),
+                Opportunity.title.icontains(term, autoescape=True),
+                Opportunity.organization.icontains(term, autoescape=True),
+                Opportunity.description.icontains(term, autoescape=True),
+                Opportunity.domain.icontains(term, autoescape=True),
+                Opportunity.location.icontains(term, autoescape=True),
+                cast(Opportunity.skills, String).icontains(term, autoescape=True),
             )
         )
 

@@ -27,6 +27,10 @@ def client():
     Base.metadata.create_all(engine)
     TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+    from app.api.routes.scrapers import seed_sources
+    with TestingSession() as db:
+        seed_sources(db)
+
     def override_get_db():
         db = TestingSession()
         try:

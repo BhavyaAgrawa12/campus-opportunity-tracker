@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthModal({ isOpen, onClose }) {
   const { login, register } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
+  const [reset, setReset] = useState(false);
+  const [code, setCode] = useState("");
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -34,6 +38,14 @@ export default function AuthModal({ isOpen, onClose }) {
     setLoading(true);
 
     try {
+      if (reset) {
+        await api.resetPassword({email, password, verification_code: code});
+        setReset(false);
+        setPassword("");
+        setCode("");
+        setNotice("Password reset complete. Sign in with your new password.");
+        return;
+      }
       if (isRegister) {
         const skillsArray = skills
           .split(',')
@@ -41,6 +53,7 @@ export default function AuthModal({ isOpen, onClose }) {
           .filter(Boolean);
 
         await register({
+          verification_code: code,
           name,
           email,
           password,
@@ -133,23 +146,33 @@ export default function AuthModal({ isOpen, onClose }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. 2023csbhavya14015@poornima.edu.in"
+              placeholder="e.g. student@example.org"
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
             />
           </div>
 
           <div>
+            {(isRegister || reset) && <div className="mb-3">
+              <button type="button" disabled={loading || !email} onClick={async () => {
+                setLoading(true);
+                try { await api.requestCode(email, reset ? "reset" : "register"); setNotice("Check your email for the code."); }
+                catch (err) { setError(err.message); } finally { setLoading(false); }
+              }}>Email me a verification code</button>
+              <input aria-label="Email verification code" placeholder="Verification code" value={code} onChange={e => setCode(e.target.value)} />
+            </div>}
+            {!isRegister && <button type="button" onClick={() => { setReset(!reset); setCode(""); setNotice(""); }}>{reset ? "Back to sign in" : "Forgot password?"}</button>}
+            {notice && <p role="status">{notice}</p>}
             <label htmlFor="auth-password" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
-              Password
+              {reset ? "New password" : "Password"}
             </label>
             <input
               id="auth-password"
               type="password"
               required
-              minLength={isRegister ? 8 : undefined}
+              minLength={isRegister || reset ? 12 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={isRegister ? 'At least 8 characters' : '••••••••'}
+              placeholder={isRegister || reset ? 'At least 12 characters' : '••••••••'}
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
             />
           </div>
@@ -215,7 +238,7 @@ export default function AuthModal({ isOpen, onClose }) {
             disabled={loading}
             className="w-full py-2.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
           >
-            <span>{loading ? 'Processing...' : isRegister ? 'Create Profile & Sign In' : 'Sign In to Cockpit'}</span>
+            <span>{loading ? 'Processing...' : reset ? 'Reset password' : isRegister ? 'Create Profile & Sign In' : 'Sign In to Cockpit'}</span>
             <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </button>
         </form>
@@ -228,6 +251,7 @@ export default function AuthModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => {
+                  setReset(false); setCode(""); setNotice("");
                   setIsRegister(false);
                   setError('');
                 }}
@@ -242,6 +266,7 @@ export default function AuthModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => {
+                  setReset(false); setCode(""); setNotice("");
                   setIsRegister(true);
                   setError('');
                 }}

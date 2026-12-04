@@ -68,7 +68,7 @@ async def refresh_all_scrapers(current_admin: CurrentAdmin, db: DbDep) -> dict:
 
     return {
         "status": "success",
-        "message": f"Sync complete! Found {total_found} opportunities ({total_added} newly added, {total_duplicates} existing updated).",
+        "message": f"Sync complete! Found {total_found} opportunities ({total_added} newly added, {total_duplicates} duplicates).",
         "summary": results,
         "scheduler": scraper_scheduler.get_status(),
     }
@@ -100,22 +100,20 @@ class ScrapingLogRead(BaseModel):
     error_detail: str | None
 
 
+def seed_sources(db):
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    for name, (_, source_type, url) in ADAPTER_REGISTRY.items():
+        stmt = insert(Source).values(name=name, url=url, type=source_type, status=SourceStatus.active)
+        db.execute(stmt.on_conflict_do_nothing(index_elements=[Source.name]))
+    db.commit()
+
+
 @router.get("", response_model=list[dict])
 def list_sources(db: DbDep) -> list[dict]:
     """List all configured scraper sources and their operational status."""
     sources = db.scalars(select(Source).order_by(Source.name)).all()
-
-    # If sources not in DB yet, seed from registry
-    existing_names = {s.name for s in sources}
-    new_added = False
-    for name, (_, stype, url) in ADAPTER_REGISTRY.items():
-        if name not in existing_names:
-            new_src = Source(name=name, url=url, type=stype, status=SourceStatus.active)
-            db.add(new_src)
-            new_added = True
-    if new_added:
-        db.commit()
-        sources = db.scalars(select(Source).order_by(Source.name)).all()
 
     return [
         {
@@ -126,7 +124,7 @@ def list_sources(db: DbDep) -> list[dict]:
             "status": s.status.value,
             "last_scraped": s.last_scraped.isoformat() if s.last_scraped else None,
         }
-        for s in sources
+        for s in sources if "@" not in s.name
     ]
 
 

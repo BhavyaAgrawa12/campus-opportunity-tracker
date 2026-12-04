@@ -27,7 +27,7 @@ Use Python 3.12 and Node.js 22. From the repo, start the API in one PowerShell w
 ```powershell
 cd backend
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
@@ -71,3 +71,7 @@ The [project requirements](PRD.md) describe the original scope. [Project progres
 Run backend checks with `python -m pytest -q` from `backend`. Build the frontend with `npm run build` from `frontend`.
 
 The authentication limiter uses the client address supplied by the ASGI server. Configure Uvicorn to trust forwarded addresses only from your actual reverse proxy. If every request resolves to the same proxy address, users share its login limit. Run frontend regression tests with `npm test` in `frontend`.
+
+### Account email delivery
+
+Production registration and password recovery use single-use codes valid for ten minutes. On the Render backend, set `RESEND_API_KEY` to a sending key and `EMAIL_FROM` to an address on your verified sending domain. Codes are sent over HTTPS. Without delivery configured, existing users can sign in, but production registration and password recovery are unavailable. Deploying this version requires existing sessions to sign in again.

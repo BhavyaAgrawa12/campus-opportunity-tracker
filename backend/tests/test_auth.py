@@ -1,4 +1,4 @@
-def _register(client, email="student@poornima.edu.in", name="Bhavya", password="secret123"):
+def _register(client, email="student@poornima.edu.in", name="Bhavya", password="secure-test-secret123"):
     return client.post(
         "/api/auth/register",
         json={"name": name, "email": email, "password": password},
@@ -12,7 +12,7 @@ def _auth(token):
 def test_register_and_me(client):
     resp = _register(client)
     assert resp.status_code == 201
-    token = resp.json()["access_token"]
+    token = resp.cookies["cot_session"]
     assert isinstance(token, str) and token
 
     me = client.get("/api/auth/me", headers=_auth(token))
@@ -42,10 +42,10 @@ def test_login_success(client):
     _register(client)
     resp = client.post(
         "/api/auth/login",
-        json={"email": "student@poornima.edu.in", "password": "secret123"},
+        json={"email": "student@poornima.edu.in", "password": "secure-test-secret123"},
     )
     assert resp.status_code == 200
-    assert resp.json()["token_type"] == "bearer"
+    assert "access_token" not in resp.json()
 
 
 def test_login_wrong_password(client):
@@ -69,7 +69,7 @@ def test_me_with_invalid_token(client):
 def test_update_profile(client):
     resp = _register(client, email="bhavya.update@poornima.edu.in")
     assert resp.status_code == 201
-    token = resp.json()["access_token"]
+    token = resp.cookies["cot_session"]
 
     update_resp = client.patch(
         "/api/auth/me",

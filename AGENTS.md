@@ -1,7 +1,7 @@
 # Campus Opportunity Tracker — Project Context
 
 This file captures everything decided so far, so development can resume quickly without re-explaining.
-Full spec lives in **`PRD.md`** (mirrors `Campus_Opportunity_Tracker_PRD.pdf`, extracted via `pdftotext`).
+Full spec lives in **`PRD.md`**.
 
 ---
 
@@ -28,7 +28,7 @@ and presents personalized opportunities through a centralized dashboard.
 
 ### Email integration (verified)
 - User is a student at **Poornima (Group of Institutions**, Jaipur).
-- College ID: `2023csbhavya14015@poornima.edu.in` — hosted on **Google Workspace**.
+- College ID: `student@example.org` — hosted on **Google Workspace**.
   (Verified via DNS MX lookup → `aspmx.l.google.com`, `alt1..4.aspmx.l.google.com`.)
 - Personal email: Gmail.
 - Plan: connect via **IMAP (`imap.gmail.com:993`)** using an app password; fallback **Gmail API OAuth**.

@@ -1,4 +1,5 @@
 import os
+import secrets
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,9 +11,16 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SECRET_KEY: str = "change-me-in-production"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     DATABASE_URL: str = "sqlite:///./cot.db"
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = ""
+
+    @property
+    def require_email_proof(self) -> bool:
+        return bool(self.RESEND_API_KEY or self.ENVIRONMENT.lower() not in {"test", "development"} or os.getenv("RENDER", "").lower() == "true")
+
     REDIS_URL: str = "redis://localhost:6379/0"
     FERNET_KEY: str = ""
     MAILBOX_ENABLED: bool = False
@@ -20,7 +28,6 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://localhost:3000",
-        "https://campus-opportunity-tracker-r27w6089e.vercel.app",
         "https://campus-opportunity-tracker.vercel.app",
     ]
 
@@ -29,17 +36,19 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":
         is_prod = (
-            self.ENVIRONMENT.lower() == "production"
+            self.ENVIRONMENT.lower() not in {"development", "test"}
             or os.getenv("RENDER", "").lower() == "true"
         )
         if is_prod and (
             not self.SECRET_KEY
-            or self.SECRET_KEY == "change-me-in-production"
+            or self.SECRET_KEY in {"change-me-in-production", "replace-with-a-secure-random-secret-key"}
             or len(self.SECRET_KEY) < 32
         ):
             raise ValueError(
                 "SECRET_KEY must be explicitly set to a strong secret (>= 32 chars) in production."
             )
+        if not is_prod and self.SECRET_KEY == "change-me-in-production":
+            self.SECRET_KEY = secrets.token_urlsafe(48)
         return self
 
 

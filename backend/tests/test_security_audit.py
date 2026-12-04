@@ -18,7 +18,7 @@ def _register_user(client, **extra):
 def test_self_register_cannot_escalate_to_admin(client):
     resp, _ = _register_user(client, role="admin")
     assert resp.status_code == 201
-    token = resp.json()["access_token"]
+    token = resp.cookies["cot_session"]
     headers = {"Authorization": f"Bearer {token}"}
 
     me = client.get("/api/auth/me", headers=headers)
@@ -49,14 +49,14 @@ def test_email_allowlist_requires_auth_and_prevents_idor(client):
 
     # User A creates an email account
     r1, _ = _register_user(client)
-    h1 = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+    h1 = {"Authorization": f"Bearer {r1.cookies['cot_session']}"}
     acc_resp = client.post(
         "/api/email/accounts",
         headers=h1,
         json={
             "email": "usera@poornima.edu.in",
             "provider": "gmail",
-            "imap_server": "imap.gmail.com",
+            "imap_server": "8.8.8.8",
             "imap_port": 993,
             "username": "usera@poornima.edu.in",
             "password": "app-password-16chars",
@@ -68,7 +68,7 @@ def test_email_allowlist_requires_auth_and_prevents_idor(client):
 
     # User B must NOT be able to add allowlist entries to User A's mailbox
     r2, _ = _register_user(client)
-    h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+    h2 = {"Authorization": f"Bearer {r2.cookies['cot_session']}"}
     idor_resp = client.post(
         "/api/email/allowlist",
         headers=h2,
@@ -82,7 +82,7 @@ def test_email_allowlist_requires_auth_and_prevents_idor(client):
 
 def test_imap_ssrf_targets_blocked(client):
     r, _ = _register_user(client)
-    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {r.cookies['cot_session']}"}
 
     for bad_host, bad_port in [
         ("127.0.0.1", 993),
@@ -109,7 +109,7 @@ def test_imap_ssrf_targets_blocked(client):
 
 def test_xss_javascript_url_rejected_on_opportunity(client):
     r, _ = _register_user(client)
-    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {r.cookies['cot_session']}"}
 
     for bad_url in ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>"]:
         resp = client.post(
@@ -154,7 +154,7 @@ def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch
 
     # Student rejected (403)
     r_student, student_email = _register_user(client)
-    student_headers = {"Authorization": f"Bearer {r_student.json()['access_token']}"}
+    student_headers = {"Authorization": f"Bearer {r_student.cookies['cot_session']}"}
     assert client.get("/api/scrapers/logs", headers=student_headers).status_code == 403
     assert client.post("/api/scrapers/refresh", headers=student_headers).status_code == 403
 
@@ -172,7 +172,7 @@ def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch
         except StopIteration:
             pass
 
-    admin_headers = {"Authorization": f"Bearer {r_admin.json()['access_token']}"}
+    admin_headers = {"Authorization": f"Bearer {r_admin.cookies['cot_session']}"}
     assert client.get("/api/scrapers/logs", headers=admin_headers).status_code == 200
 
     # Reset cooldown & mock execute_scrape
@@ -215,7 +215,7 @@ def test_httponly_cookie_csrf_and_server_logout(client):
     assert ok_patch.json()["location"] == "Jaipur"
 
     # Server-side logout revokes token and clears cookies
-    old_bearer = reg_resp.json()["access_token"]
+    old_bearer = reg_resp.cookies["cot_session"]
     logout_resp = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
     assert logout_resp.status_code == 204
 
@@ -265,11 +265,11 @@ def test_db_auth_rate_limiter_and_revoked_token_pruning(client):
 
     # Simulate 25 failed login attempts from the same client
     ip_headers = {"X-Forwarded-For": "203.0.113.42"}
-    for _ in range(25):
+    for attempt in range(25):
         r = client.post(
             "/api/auth/login",
             json={"email": "nobody@example.com", "password": "wrongpassword"},
-            headers=ip_headers,
+            headers={"X-Forwarded-For": str(attempt) if attempt else "testclient"},
         )
         assert r.status_code == 401
 
@@ -288,7 +288,8 @@ def test_db_auth_rate_limiter_and_revoked_token_pruning(client):
     try:
         entry = db.get(AuthRateLimit, "auth:testclient")
         assert entry is not None
-        entry.window_expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
+        for entry in db.query(AuthRateLimit).all():
+            entry.window_expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
         db.add(
             RevokedToken(
                 jti="expired-jti-123",

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import CurrentAdmin, CurrentUser, DbDep
 from app.core.crypto import encrypt_secret
 from app.models.email import EmailAccount, SenderAllowlist
 from app.models.enums import OpportunityStatus, SourceStatus, SourceType, UserRole
@@ -20,6 +20,11 @@ from app.services.email_service import (
 from scrapers.email_parser import EmailOpportunityParser
 
 router = APIRouter()
+
+
+def _visible_mailboxes(user):
+    owned = EmailAccount.user_id == user.id
+    return owned | EmailAccount.user_id.is_(None) if user.role == UserRole.admin else owned
 
 
 def _parse_uuid(raw_id: str, label: str = "ID") -> uuid.UUID:
@@ -39,7 +44,7 @@ class EmailAccountCreate(BaseModel):
     imap_port: int = 993
     username: str
     password: str = Field(..., description="Plain-text password or App Password; will be encrypted at rest.")
-    mailbox_folder: str = "Nomination"
+    mailbox_folder: str = Field(default="Nomination", pattern=r"^[A-Za-z0-9 _/-]{1,80}$")
 
 
 class EmailAccountRead(BaseModel):
@@ -56,16 +61,16 @@ class EmailAccountRead(BaseModel):
 
 class SenderAllowlistCreate(BaseModel):
     email_account_id: str
-    sender_email: str
+    sender_email: EmailStr
     sender_name: Optional[str] = None
     category_hint: Optional[str] = None
 
 
 class RawEmailIngestRequest(BaseModel):
-    raw_content: Optional[str] = None
-    subject: Optional[str] = None
-    body: Optional[str] = None
-    sender: Optional[str] = "Placement Cell"
+    raw_content: Optional[str] = Field(default=None, max_length=262144)
+    subject: Optional[str] = Field(default=None, max_length=512)
+    body: Optional[str] = Field(default=None, max_length=262144)
+    sender: Optional[str] = Field(default="Placement Cell", max_length=256)
 
 
 @router.get("/accounts", response_model=list[EmailAccountRead])
@@ -73,7 +78,7 @@ def list_email_accounts(db: DbDep, current_user: CurrentUser) -> list[EmailAccou
     """List designated email accounts connected to the user or system."""
     accounts = db.scalars(
         select(EmailAccount).where(
-            (EmailAccount.user_id == current_user.id) | (EmailAccount.user_id.is_(None))
+            _visible_mailboxes(current_user)
         )
     ).all()
 
@@ -149,7 +154,7 @@ def delete_email_account(
     account = db.scalar(
         select(EmailAccount).where(
             EmailAccount.id == acc_uuid,
-            (EmailAccount.user_id == current_user.id) | (EmailAccount.user_id.is_(None)),
+            _visible_mailboxes(current_user),
         )
     )
     if not account:
@@ -169,7 +174,7 @@ def delete_email_account(
 def sync_email_account(
     account_id: str,
     db: DbDep,
-    current_user: CurrentUser,
+    current_user: CurrentAdmin,
     limit: int = Query(default=15, ge=1, le=50),
 ) -> dict:
     """Connect to IMAP server via TLS, fetch recent messages from allowlisted senders, and parse opportunities."""
@@ -177,7 +182,7 @@ def sync_email_account(
     account = db.scalar(
         select(EmailAccount).where(
             EmailAccount.id == acc_uuid,
-            (EmailAccount.user_id == current_user.id) | (EmailAccount.user_id.is_(None)),
+            _visible_mailboxes(current_user),
         )
     )
     if not account:
@@ -204,8 +209,8 @@ def sync_email_account(
     results = ingest_raw_emails(
         raw_emails=raw_emails,
         db=db,
-        source_name=f"email_{account.email}",
-        default_sender=account.email,
+        source_name="Placement mailbox",
+        default_sender="Placement Cell",
         tag_filter=account.mailbox_folder or "Nomination",
     )
     return {
@@ -216,12 +221,12 @@ def sync_email_account(
 
 
 @router.post("/sync-demo")
-def sync_demo_placement_emails(db: DbDep, current_user: CurrentUser) -> dict:
+def sync_demo_placement_emails(db: DbDep, current_user: CurrentAdmin) -> dict:
     """Ingest sample Poornima placement drive, hackathon, and GSoC announcement emails into the live catalog."""
     results = sync_sample_placement_mailbox(db)
     return {
         "status": "success",
-        "message": f"Campus placement sample emails ingested: {results['records_added']} new, {results['duplicates']} updated.",
+        "message": f"Campus placement sample emails ingested: {results['records_added']} new, {results['duplicates']} duplicates.",
         "data": results,
     }
 
@@ -230,7 +235,7 @@ def sync_demo_placement_emails(db: DbDep, current_user: CurrentUser) -> dict:
 def ingest_raw_email(
     payload: RawEmailIngestRequest,
     db: DbDep,
-    current_user: CurrentUser,
+    current_user: CurrentAdmin,
 ) -> dict:
     """Directly ingest a raw RFC822 MIME message or structured subject/body from college emails."""
     if payload.raw_content:
@@ -261,7 +266,7 @@ def ingest_raw_email(
 
     return {
         "status": "success",
-        "action": "added" if added else "updated" if duplicates else "skipped",
+        "action": "added" if added else "duplicate" if duplicates else "skipped",
         "draft": {
             "title": draft.title,
             "organization": draft.organization,
@@ -282,7 +287,7 @@ def list_allowlist(db: DbDep, current_user: CurrentUser) -> list[dict]:
         .join(EmailAccount, SenderAllowlist.email_account_id == EmailAccount.id)
         .where(
             SenderAllowlist.active.is_(True),
-            (EmailAccount.user_id == current_user.id) | (EmailAccount.user_id.is_(None)),
+            _visible_mailboxes(current_user),
         )
     )
     senders = db.scalars(stmt).all()

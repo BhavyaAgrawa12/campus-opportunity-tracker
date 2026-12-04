@@ -509,7 +509,7 @@ export default function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
+        onOpenEmailModal={mailboxEnabled && user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
         onOpenAdminModal={() => setAdminModalOpen(true)}
         onOpenProfile={() => setProfileModalOpen(true)}
         onOpenSearch={() => setSearchModalOpen(true)}
@@ -526,7 +526,7 @@ export default function App() {
         savedCount={savedItems.length}
         applicationsCount={applications.length}
         onOpenAdmin={user?.role === "admin" ? () => setAdminModalOpen(true) : undefined}
-        onOpenEmailModal={mailboxEnabled ? () => setEmailModalOpen(true) : undefined}
+        onOpenEmailModal={mailboxEnabled && user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />

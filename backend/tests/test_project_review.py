@@ -29,7 +29,7 @@ def test_inactive_account_cannot_start_session(client):
         db.scalar(select(User).where(User.email == email)).is_active = False
         db.commit()
     client.cookies.clear()
-    response = client.post("/api/auth/login", json={"email": email, "password": "secret123!"})
+    response = client.post("/api/auth/login", json={"email": email, "password": "secure-test-secret123!"})
     assert response.status_code == 401
     assert "set-cookie" not in response.headers
 
