@@ -30,7 +30,7 @@ export default function DeadlineSidebar({ opportunities = [], onSelectOpportunit
             <h3 className="font-headline-md text-body-md font-bold text-on-surface truncate">
               Upcoming Deadlines
             </h3>
-            <p className="font-mono-micro text-mono-micro text-on-surface-variant/80 truncate">
+            <p className="font-mono-micro text-mono-micro text-on-surface-variant truncate">
               Expiring opportunities radar
             </p>
           </div>
@@ -41,7 +41,7 @@ export default function DeadlineSidebar({ opportunities = [], onSelectOpportunit
       </div>
 
       {upcoming.length === 0 ? (
-        <div className="py-8 text-center text-mono-micro text-on-surface-variant/80 text-[12px]">
+        <div className="py-8 text-center text-mono-micro text-on-surface-variant text-[12px]">
           No deadlines approaching in the next 30 days.
         </div>
       ) : (

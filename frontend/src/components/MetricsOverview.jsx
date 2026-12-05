@@ -26,7 +26,7 @@ export default function MetricsOverview({
       label: 'Hackathons',
       count: getCount(counts.liveHackathons, counts.hackathons, counts.expiredHackathons),
       icon: 'trophy',
-      color: 'text-purple-400',
+      color: 'text-purple-800',
       accentBg: 'bg-purple-500',
     },
     {
@@ -50,7 +50,7 @@ export default function MetricsOverview({
       label: 'Scholarships',
       count: getCount(counts.liveScholarships, counts.scholarships, counts.expiredScholarships),
       icon: 'school',
-      color: 'text-amber-400',
+      color: 'text-amber-800',
       accentBg: 'bg-amber-500',
     },
   ];
@@ -89,7 +89,7 @@ export default function MetricsOverview({
               <span className="font-mono-metric text-lg sm:text-mono-metric font-bold text-on-surface">
                 {card.count}
               </span>
-              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant/80 capitalize truncate">
+              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-on-surface-variant capitalize truncate">
                 {statusFilter}
               </span>
             </div>

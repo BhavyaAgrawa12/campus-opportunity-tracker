@@ -1,8 +1,10 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthModal({ isOpen, onClose }) {
+  const dialogFocus = useDialogFocus('#auth-email');
   const backdropPress = useRef(false);
   const { login, register } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
@@ -102,7 +104,7 @@ export default function AuthModal({ isOpen, onClose }) {
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         onClick={(e) => e.stopPropagation()}

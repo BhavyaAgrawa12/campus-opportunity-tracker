@@ -23,31 +23,37 @@
   }
 }
 
-/* Custom telemetry scrollbar */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+html:has([role="dialog"][aria-modal="true"]) {
+  overflow: hidden;
+}
+
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 12px;
+  height: 12px;
 }
 ::-webkit-scrollbar-track {
   background: #fffdf6;
 }
 ::-webkit-scrollbar-thumb {
-  background: #ece2cd;
+  background: #786e59;
+  border: 2px solid #fffdf6;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #e5d8bf;
+  background: #514936;
 }
-
-/* Hide scrollbar utility */
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: #786e59 #fffdf6; }
 }
-.scrollbar-none {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+:focus-visible {
+  outline: 2px solid #155c40;
+  outline-offset: 3px;
 }
-
 /* Material symbols utility */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';

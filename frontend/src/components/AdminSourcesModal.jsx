@@ -1,7 +1,9 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { api } from '../api/client';
 
 export default function AdminSourcesModal({ isOpen, onClose }) {
+  const dialogFocus = useDialogFocus();
   const [activeTab, setActiveTab] = useState('sources'); // 'sources' | 'logs'
   const [sources, setSources] = useState([]);
   const [logs, setLogs] = useState([]);
@@ -73,7 +75,7 @@ export default function AdminSourcesModal({ isOpen, onClose }) {
       className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-labelledby="admin-console-title"
         onClick={(e) => e.stopPropagation()}
@@ -173,7 +175,7 @@ export default function AdminSourcesModal({ isOpen, onClose }) {
                           {src.type}
                         </span>
                       </div>
-                      <p className="font-mono-micro text-mono-micro text-on-surface-variant/80 mt-1 truncate max-w-full">
+                      <p className="font-mono-micro text-mono-micro text-on-surface-variant mt-1 truncate max-w-full">
                         {src.url || 'Internal RFC822 IMAP Extractor'}
                       </p>
                     </div>

@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 
 function csvCell(value) {
@@ -22,6 +23,8 @@ export default function ApplicationTracker({
   onSelectOpportunity,
   onCreateManualEntry,
 }) {
+  const memoDialog = useDialogFocus();
+  const manualDialog = useDialogFocus();
   const [editingId, setEditingId] = useState(null);
   const [notesText, setNotesText] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
@@ -242,7 +245,7 @@ export default function ApplicationTracker({
               <span className="font-mono-metric text-lg sm:text-mono-metric font-bold text-primary">
                 {activeInterviews.toString().padStart(2, '0')}
               </span>
-              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-primary-fixed-dim">
+              <span className="font-mono-micro text-[10px] sm:text-mono-micro text-primary">
                 Active
               </span>
             </div>
@@ -318,7 +321,7 @@ export default function ApplicationTracker({
       </div>
 
       {/* 6 Kanban Columns (Horizontal Swipable on mobile, Grid on desktop) */}
-      <div className="flex xl:grid xl:grid-cols-6 gap-3 items-start overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-none w-full max-w-full min-w-0">
+      <div role="region" tabIndex={0} aria-label="Application stages" className="flex xl:grid xl:grid-cols-6 gap-3 items-start overflow-x-auto pb-4 snap-x snap-mandatory w-full max-w-full min-w-0">
         {STAGES.map((stage, stageIdx) => {
           const items = grouped[stage.id] || [];
           return (
@@ -342,7 +345,7 @@ export default function ApplicationTracker({
               {/* Lane Body Cards */}
               <div className="p-2 space-y-2.5 min-h-[140px] max-h-[700px] overflow-y-auto overflow-x-hidden">
                 {items.length === 0 ? (
-                  <div className="py-8 text-center text-mono-micro text-on-surface-variant/80 text-[11px]">
+                  <div className="py-8 text-center text-mono-micro text-on-surface-variant text-[11px]">
                     No items in this lane
                   </div>
                 ) : (
@@ -454,7 +457,7 @@ export default function ApplicationTracker({
           className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
-            role="dialog"
+            ref={memoDialog} tabIndex={-1} role="dialog"
             aria-modal="true"
             aria-labelledby="memo-modal-title"
             onClick={(e) => e.stopPropagation()}
@@ -504,7 +507,7 @@ export default function ApplicationTracker({
           className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <form
-            role="dialog"
+            ref={manualDialog} tabIndex={-1} role="dialog"
             aria-modal="true"
             aria-labelledby="manual-entry-title"
             onSubmit={handleSubmitManual}

@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect, useRef } from 'react';
 
 export default function CommandPaletteModal({
@@ -6,13 +7,12 @@ export default function CommandPaletteModal({
   opportunities = [],
   onSelectOpportunity,
 }) {
+  const dialogFocus = useDialogFocus('input');
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
+    if (!isOpen) {
       setQuery('');
     }
   }, [isOpen]);
@@ -46,7 +46,7 @@ export default function CommandPaletteModal({
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start justify-center pt-8 sm:pt-20 p-3 sm:p-4"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-label="Quick search opportunities"
         onClick={(e) => e.stopPropagation()}

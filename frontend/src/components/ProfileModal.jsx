@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,6 +17,7 @@ const DOMAIN_OPTIONS = [
 ];
 
 export default function ProfileModal({ isOpen, onClose }) {
+  const dialogFocus = useDialogFocus();
   const { user, updateProfile, logout } = useAuth();
 
   const [name, setName] = useState('');
@@ -104,7 +106,7 @@ export default function ProfileModal({ isOpen, onClose }) {
       className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-labelledby="profile-modal-title"
         onClick={(e) => e.stopPropagation()}
@@ -196,7 +198,7 @@ export default function ProfileModal({ isOpen, onClose }) {
               placeholder="e.g. Python, React, FastAPI, Docker, PyTorch"
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary font-mono-micro"
             />
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant/80 mt-1 block">
+            <span className="font-mono-micro text-mono-micro text-on-surface-variant mt-1 block">
               Used to compute direct percentage overlap on job &amp; hackathon cards.
             </span>
           </div>

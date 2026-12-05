@@ -326,7 +326,7 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
                             {src.name.replace(/_/g, ' ')}
                           </h3>
                         </div>
-                        <span className="font-mono-micro text-mono-micro text-on-surface-variant/80 tracking-wider uppercase mt-0.5 block truncate">
+                        <span className="font-mono-micro text-mono-micro text-on-surface-variant tracking-wider uppercase mt-0.5 block truncate">
                           TYPE: {src.type || 'Web / API Scraper'}
                         </span>
                       </div>
@@ -452,7 +452,7 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
                         <td className="py-2.5 px-4 text-right text-tertiary font-bold">
                           +{log.records_added ?? 0}
                         </td>
-                        <td className="py-2.5 px-4 text-right text-primary-fixed-dim">
+                        <td className="py-2.5 px-4 text-right text-primary">
                           {log.duplicates ?? 0}
                         </td>
                         <td className="py-2.5 px-4">

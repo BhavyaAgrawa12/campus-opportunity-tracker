@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { safeHttpUrl } from '../utils/url';
 
@@ -22,6 +23,7 @@ export default function OpportunityDetailModal({
   matchScore = 0,
   matchedSkills = [],
 }) {
+  const dialogFocus = useDialogFocus();
   const [currentStatus, setCurrentStatus] = useState(application ? application.status : 'saved');
   const [notes, setNotes] = useState(application ? application.notes || '' : '');
   const [savingTracking, setSavingTracking] = useState(false);
@@ -114,7 +116,7 @@ export default function OpportunityDetailModal({
       className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-labelledby="opp-detail-title"
         onClick={(e) => e.stopPropagation()}

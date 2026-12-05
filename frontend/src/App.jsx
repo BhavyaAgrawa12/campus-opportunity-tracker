@@ -502,6 +502,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-surface font-sans text-on-surface flex flex-col selection:bg-secondary/20 selection:text-secondary w-full max-w-full overflow-x-hidden">
       {/* Sticky Top Cockpit Header */}
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-surface focus:p-3">Skip to content</a>
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -540,7 +541,7 @@ export default function App() {
           onSyncCompleted={handleSyncCompleted}
         />
 
-        <main className="w-full max-w-full min-w-0 p-3 sm:p-5 lg:p-8 flex-1 flex flex-col gap-4 sm:gap-6 relative overflow-hidden">
+        <main id="main-content" tabIndex={-1} className="w-full max-w-full min-w-0 p-3 sm:p-5 lg:p-8 flex-1 flex flex-col gap-4 sm:gap-6 relative overflow-hidden">
           {/* Ambient Radial Atmosphere Glows */}
           <div className="absolute top-0 left-1/4 w-72 sm:w-96 h-36 bg-secondary/5 rounded-full blur-3xl pointer-events-none -z-10 max-w-full"></div>
           <div className="absolute top-20 right-1/4 w-60 sm:w-80 h-44 bg-primary-container/5 rounded-full blur-3xl pointer-events-none -z-10 max-w-full"></div>
@@ -736,7 +737,7 @@ export default function App() {
                     </span>
                     <span className="wrap-anywhere">Saved Opportunities</span>
                   </h1>
-                  <p className="font-mono-micro text-mono-micro text-on-surface-variant/80 mt-0.5">
+                  <p className="font-mono-micro text-mono-micro text-on-surface-variant mt-0.5">
                     Your personal radar shortlist of saved postings and hackathons
                   </p>
                 </div>

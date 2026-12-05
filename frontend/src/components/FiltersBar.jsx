@@ -117,6 +117,7 @@ export default function FiltersBar({
           </label>
           <select
             id="feed-sort-select"
+            aria-label="Sort opportunities"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className="w-full md:w-auto min-w-0 px-2.5 py-2 text-xs sm:text-body-sm bg-surface-container border border-hairline rounded-lg text-on-surface focus:outline-none focus:border-secondary font-mono-micro"
@@ -132,7 +133,7 @@ export default function FiltersBar({
       {/* Bottom row: Category chips + Paid toggle + Clear filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-hairline w-full min-w-0">
         {/* Category Pills (horizontally scrollable on mobile) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto min-w-0 pb-1 sm:pb-0">
+        <div role="region" tabIndex={0} aria-label="Category filters" className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto min-w-0 pb-1 sm:pb-0">
           {CATEGORIES.map((cat) => {
             const isCatActive = selectedCategory === cat.id;
             return (

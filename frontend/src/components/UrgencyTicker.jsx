@@ -84,7 +84,7 @@ export default function UrgencyTicker({
     >
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 sm:gap-3 w-full min-w-0">
         {/* Left side: Live Countdown Ticker Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto lg:flex-1 min-w-0 scrollbar-none py-0.5">
+        <div role="region" tabIndex={0} aria-label="Upcoming deadlines" className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto lg:flex-1 min-w-0 py-0.5">
           <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container-high text-primary flex-shrink-0 border border-hairline text-xs">
             <span className="material-symbols-outlined text-[14px] animate-pulse">
               timer

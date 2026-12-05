@@ -1,8 +1,10 @@
+import { useDialogFocus } from '../utils/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
+  const dialogFocus = useDialogFocus();
   const { user } = useAuth();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -152,7 +154,7 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
       className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
     >
       <div
-        role="dialog"
+        ref={dialogFocus} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-labelledby="email-sync-title"
         onClick={(e) => e.stopPropagation()}

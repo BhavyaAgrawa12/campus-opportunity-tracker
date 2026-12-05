@@ -54,7 +54,7 @@ export default function Sidebar({
       <aside
         aria-label="Sidebar navigation"
         className={`fixed left-0 top-0 h-full w-64 max-w-[82vw] bg-surface-container-lowest z-50 lg:z-40 flex flex-col justify-between pt-16 lg:pt-20 pb-6 px-4 border-r border-hairline transition-transform duration-200 overflow-y-auto overflow-x-hidden lg:translate-x-0 ${
-          isOpenMobile ? 'translate-x-0' : '-translate-x-full'
+          isOpenMobile ? 'translate-x-0' : 'invisible -translate-x-full lg:visible'
         }`}
       >
         <div className="flex flex-col gap-5 sm:gap-6 min-w-0">
@@ -133,7 +133,7 @@ export default function Sidebar({
             <div className="w-full bg-surface-container-highest h-1 rounded-full overflow-hidden">
               <div className="bg-tertiary h-full w-[94%] transition-all"></div>
             </div>
-            <span className="font-mono-micro text-mono-micro text-on-surface-variant/80 text-[10px] truncate">
+            <span className="font-mono-micro text-mono-micro text-on-surface-variant text-[10px] truncate">
               8 portals • 24h cron active
             </span>
           </div>
