@@ -157,7 +157,7 @@ export default function App() {
     } finally {
       if (requestId === feedRequest.current) setLoading(false);
     }
-  }, [searchQuery, selectedCategory, selectedDomain, selectedLocation, isPaidOnly, statusFilter, sortBy]);
+  }, [searchQuery, selectedCategory, selectedDomain, selectedLocation, isPaidOnly, statusFilter, sortBy, user]);
 
   // Fetch metrics counts
   const fetchMetrics = useCallback(async () => {
@@ -185,7 +185,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to load metrics:', err);
     }
-  }, []);
+  }, [user]);
 
   // Feedback Toast state
   const [toast, setToast] = useState(null);

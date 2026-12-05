@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import CurrentUser, DbDep, can_view_college_mail
 from app.models.application import Application, ManualApplication
 from app.models.opportunity import Opportunity
 from app.schemas.application import ApplicationCreate, ApplicationUpdate, ApplicationRead, ManualApplicationCreate, ManualApplicationRead
@@ -20,7 +20,8 @@ def list_applications(
     stmt = (
         select(Application)
         .options(selectinload(Application.opportunity))
-        .where(Application.user_id == current_user.id)
+        .where(Application.user_id == current_user.id,
+                   True if can_view_college_mail(current_user) else Application.opportunity.has(Opportunity.source != "college_email"))
         .order_by(Application.created_at.desc())
     )
     return list(db.scalars(stmt).all())
@@ -31,7 +32,7 @@ def create_application(
     payload: ApplicationCreate, db: DbDep, current_user: CurrentUser
 ) -> Application:
     opp = db.get(Opportunity, payload.opportunity_id)
-    if opp is None:
+    if opp is None or (opp.source == "college_email" and not can_view_college_mail(current_user)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found"
         )

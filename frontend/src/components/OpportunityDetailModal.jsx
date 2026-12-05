@@ -69,6 +69,10 @@ export default function OpportunityDetailModal({
     application_url,
     source_url,
   } = opportunity;
+  const collegeMail = opportunity.source === 'college_email';
+  const eligible = user?.role === 'student' && user.email.toLowerCase().endsWith('@poornima.edu.in');
+  const applyUrl = collegeMail ? `/api/opportunities/${opportunity.id}/college-mail` : safeHttpUrl(application_url);
+
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -408,7 +412,7 @@ export default function OpportunityDetailModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {safeHttpUrl(source_url) && (
+            {!collegeMail && safeHttpUrl(source_url) && (
               <a
                 href={safeHttpUrl(source_url)}
                 target="_blank"
@@ -420,14 +424,21 @@ export default function OpportunityDetailModal({
               </a>
             )}
 
-            {safeHttpUrl(application_url) && (
+            {applyUrl && (
               <a
-                href={safeHttpUrl(application_url)}
+                href={applyUrl}
+                onClick={event => {
+                event.stopPropagation();
+                if (collegeMail && !eligible) {
+                  event.preventDefault();
+                  window.alert('Only students with a @poornima.edu.in email can apply to college nominations. Sign in with your college email.');
+                }
+              }}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 min-h-9 px-4 sm:px-5 py-2 rounded-lg bg-primary-container text-on-primary font-bold text-xs sm:text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
-                <span>Direct Application Portal</span>
+                <span>{collegeMail ? "Open college Gmail" : "Direct Application Portal"}</span>
                 <span className="material-symbols-outlined text-[17px]">arrow_outward</span>
               </a>
             )}

@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React from 'react';
 import { safeHttpUrl } from '../utils/url';
 
@@ -10,6 +11,7 @@ export default function PrimeMatchHero({
 }) {
   if (!opportunity) return null;
 
+  const { user } = useAuth();
   const {
     id,
     title,
@@ -26,6 +28,10 @@ export default function PrimeMatchHero({
     matchScore = 94,
     matchedSkills = [],
   } = opportunity;
+  const collegeMail = opportunity.source === 'college_email';
+  const eligible = user?.role === 'student' && user.email.toLowerCase().endsWith('@poornima.edu.in');
+  const applyUrl = collegeMail ? `/api/opportunities/${opportunity.id}/college-mail` : safeHttpUrl(application_url);
+
 
   // Compute days remaining
   let daysRemaining = null;
@@ -247,10 +253,17 @@ export default function PrimeMatchHero({
         <div className="flex items-center gap-2">
           <a
             href={
-              safeHttpUrl(application_url) ||
+              applyUrl ||
               safeHttpUrl(opportunity.source_url) ||
               `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`
             }
+            onClick={event => {
+                event.stopPropagation();
+                if (collegeMail && !eligible) {
+                  event.preventDefault();
+                  window.alert('Only students with a @poornima.edu.in email can apply to college nominations. Sign in with your college email.');
+                }
+              }}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1 sm:gap-1.5 min-h-9 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-primary-container text-on-primary font-semibold text-xs sm:text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"

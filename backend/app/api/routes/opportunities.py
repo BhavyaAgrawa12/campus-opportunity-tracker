@@ -1,15 +1,17 @@
+from urllib.parse import quote
+from fastapi.responses import RedirectResponse
 from typing import Annotated
 from pydantic import Field
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import and_, case, cast, func, or_, select, String
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.models.admin_action import AdminAction
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import CurrentUser, DbDep, OptionalUser, can_view_college_mail
 from app.models.enums import (
     OpportunityCategory,
     OpportunityStatus,
@@ -31,12 +33,14 @@ def _require_admin_or_coordinator(user: User) -> None:
 
 
 @router.get("/metrics")
-def get_opportunity_metrics(db: DbDep) -> dict:
+def get_opportunity_metrics(db: DbDep, user: OptionalUser, response: Response) -> dict:
     """Returns dynamic counts for opportunities categorized by type and status."""
     today = date.today()
     expired = or_(Opportunity.status == OpportunityStatus.expired, Opportunity.deadline < today)
+    response.headers["Cache-Control"] = "private, no-store"
+    visibility = True if can_view_college_mail(user) else Opportunity.source != "college_email"
     counts = db.execute(select(Opportunity.category, func.count(), func.sum(case((expired, 1), else_=0)))
-                        .where(Opportunity.status != OpportunityStatus.removed).group_by(Opportunity.category))
+                        .where(Opportunity.status != OpportunityStatus.removed, visibility).group_by(Opportunity.category))
     total = live_total = expired_total = 0
     by_category: dict[str, dict[str, int]] = {
         "hackathon": {"total": 0, "live": 0, "expired": 0},
@@ -170,6 +174,8 @@ def _apply_domain_filter(stmt, domain: str):
 @router.get("", response_model=OpportunityList)
 def list_opportunities(
     db: DbDep,
+    user: OptionalUser,
+    response: Response,
     category: OpportunityCategory | None = None,
     status_: OpportunityStatus | None = Query(default=None, alias="status"),
     status_filter: str = Query(default="live", pattern="^(live|expired|all)$"),
@@ -188,6 +194,10 @@ def list_opportunities(
 ) -> OpportunityList:
     today = date.today()
     stmt = select(Opportunity).where(Opportunity.status != OpportunityStatus.removed)
+
+    response.headers["Cache-Control"] = "private, no-store"
+    if not can_view_college_mail(user):
+        stmt = stmt.where(Opportunity.source != "college_email")
 
     # Expiry / Live status filtering
     if status_filter == "live":
@@ -262,14 +272,29 @@ def list_opportunities(
     )
 
 
+@router.get("/{opportunity_id}/college-mail")
+def open_college_mail(opportunity_id: UUID, db: DbDep, user: CurrentUser):
+    if not can_view_college_mail(user):
+        raise HTTPException(403, "Only students with a @poornima.edu.in email can apply to college nominations.")
+    opportunity = db.get(Opportunity, opportunity_id)
+    if opportunity is None or opportunity.source != "college_email" or opportunity.status == OpportunityStatus.removed:
+        raise HTTPException(404, "College nomination not found.")
+    subject = opportunity.title.replace('"', ' ').replace("\n", " ").replace("\r", " ")
+    search = quote(f'subject:"{subject}"', safe="")
+    address = quote(user.email, safe="")
+    return RedirectResponse(f"https://mail.google.com/mail/u/{address}/#search/{search}",
+                            status_code=303, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/{opportunity_id}", response_model=OpportunityRead)
-def get_opportunity(opportunity_id: UUID, db: DbDep) -> Opportunity:
+def get_opportunity(opportunity_id: UUID, db: DbDep, user: OptionalUser, response: Response) -> Opportunity:
     opp = db.scalar(
         select(Opportunity)
         .options(selectinload(Opportunity.applications))
         .where(Opportunity.id == opportunity_id)
     )
-    if opp is None:
+    response.headers["Cache-Control"] = "private, no-store"
+    if opp is None or (opp.source == "college_email" and not can_view_college_mail(user)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
     return opp
 

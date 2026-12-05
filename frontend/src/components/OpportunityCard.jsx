@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React from 'react';
 import { safeHttpUrl } from '../utils/url';
 
@@ -31,6 +32,7 @@ export default function OpportunityCard({
   matchScore = 0,
   matchedSkills = [],
 }) {
+  const { user } = useAuth();
   const {
     title,
     organization,
@@ -43,6 +45,10 @@ export default function OpportunityCard({
     source,
     application_url,
   } = opportunity;
+  const collegeMail = opportunity.source === 'college_email';
+  const eligible = user?.role === 'student' && user.email.toLowerCase().endsWith('@poornima.edu.in');
+  const applyUrl = collegeMail ? `/api/opportunities/${opportunity.id}/college-mail` : safeHttpUrl(application_url);
+
 
   // Days remaining calculation
   let daysRemaining = null;
@@ -257,13 +263,19 @@ export default function OpportunityCard({
 
           <a
             href={
-              safeHttpUrl(application_url) ||
+              applyUrl ||
               safeHttpUrl(opportunity.source_url) ||
               `https://www.google.com/search?q=${encodeURIComponent(`${title} ${organization} careers`)}`
             }
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={event => {
+                event.stopPropagation();
+                if (collegeMail && !eligible) {
+                  event.preventDefault();
+                  window.alert('Only students with a @poornima.edu.in email can apply to college nominations. Sign in with your college email.');
+                }
+              }}
             aria-label={`Open application portal for ${title}`}
             className="apply-link min-h-8 min-w-8 p-1.5 rounded-md bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-secondary border border-hairline transition flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             title="Open application portal"

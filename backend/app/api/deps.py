@@ -102,3 +102,18 @@ def get_current_admin(current_user: CurrentUser) -> User:
 
 
 CurrentAdmin = Annotated[User, Depends(get_current_admin)]
+def get_optional_user(request: Request, db: DbDep, bearer_token: TokenDep) -> User | None:
+    try:
+        return get_current_user(request, db, bearer_token)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
+        return None
+
+
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
+def can_view_college_mail(user: User | None) -> bool:
+    return bool(user and user.role == UserRole.student
+                and user.email.rsplit("@", 1)[-1].lower() == "poornima.edu.in")

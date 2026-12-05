@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import CurrentUser, DbDep, can_view_college_mail
 from app.models.opportunity import Opportunity
 from app.models.saved_opportunity import SavedOpportunity
 from app.schemas.saved import SavedCreate, SavedRead
@@ -18,7 +18,8 @@ def list_saved(db: DbDep, user: CurrentUser) -> list[SavedOpportunity]:
         db.scalars(
             select(SavedOpportunity)
             .options(selectinload(SavedOpportunity.opportunity))
-            .where(SavedOpportunity.user_id == user.id)
+            .where(SavedOpportunity.user_id == user.id,
+                   True if can_view_college_mail(user) else SavedOpportunity.opportunity.has(Opportunity.source != "college_email"))
             .order_by(SavedOpportunity.saved_at.desc())
         ).all()
     )
@@ -27,7 +28,7 @@ def list_saved(db: DbDep, user: CurrentUser) -> list[SavedOpportunity]:
 @router.post("", response_model=SavedRead, status_code=status.HTTP_201_CREATED)
 def save_opportunity(payload: SavedCreate, db: DbDep, user: CurrentUser) -> SavedOpportunity:
     opp = db.get(Opportunity, payload.opportunity_id)
-    if opp is None:
+    if opp is None or (opp.source == "college_email" and not can_view_college_mail(user)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found"
         )

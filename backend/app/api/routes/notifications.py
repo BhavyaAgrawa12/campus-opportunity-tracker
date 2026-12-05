@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy import desc, select
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import CurrentUser, DbDep, can_view_college_mail
 from app.models.enums import OpportunityStatus
 from app.models.opportunity import Opportunity
 from app.models.saved_opportunity import SavedOpportunity
@@ -32,6 +32,8 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
 
     for item in saved_records:
         opp = item.opportunity
+        if opp and opp.source == "college_email" and not can_view_college_mail(current_user):
+            continue
         if not opp or opp.status != OpportunityStatus.active or not opp.deadline:
             continue
 
@@ -44,7 +46,7 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
                 "title": f"Urgent: Deadline in {days_left} day{'s' if days_left != 1 else ''}!",
                 "message": f"'{opp.title}' by {opp.organization} is closing on {opp.deadline.strftime('%b %d, %Y')}.",
                 "opportunity_id": str(opp.id),
-                "action_url": opp.application_url,
+                "action_url": f"/api/opportunities/{opp.id}/college-mail" if opp.source == "college_email" else opp.application_url,
                 "timestamp": item.saved_at.isoformat() if item.saved_at else None,
                 "read": False,
             })
@@ -56,7 +58,7 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
                 "title": f"Deadline Approaching ({days_left} days left)",
                 "message": f"'{opp.title}' by {opp.organization} closes soon.",
                 "opportunity_id": str(opp.id),
-                "action_url": opp.application_url,
+                "action_url": f"/api/opportunities/{opp.id}/college-mail" if opp.source == "college_email" else opp.application_url,
                 "timestamp": item.saved_at.isoformat() if item.saved_at else None,
                 "read": False,
             })
@@ -65,7 +67,8 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
     user_skills = set(s.lower().strip() for s in (current_user.skills or []))
     recent_opps = db.scalars(
         select(Opportunity)
-        .where(Opportunity.status == OpportunityStatus.active)
+        .where(Opportunity.status == OpportunityStatus.active,
+               True if can_view_college_mail(current_user) else Opportunity.source != "college_email")
         .order_by(desc(Opportunity.posted_at))
         .limit(30)
     ).all()
@@ -89,7 +92,7 @@ def get_user_notifications(db: DbDep, current_user: CurrentUser) -> dict[str, An
                 "title": f"New Match: {opp.title}",
                 "message": f"{opp.organization} · {match_reason}",
                 "opportunity_id": str(opp.id),
-                "action_url": opp.application_url,
+                "action_url": f"/api/opportunities/{opp.id}/college-mail" if opp.source == "college_email" else opp.application_url,
                 "timestamp": opp.posted_at.isoformat() if opp.posted_at else None,
                 "read": False,
             })
