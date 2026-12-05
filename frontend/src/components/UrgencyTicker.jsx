@@ -11,6 +11,7 @@ function formatRelativeTime(isoString) {
 }
 
 export default function UrgencyTicker({
+  isAdmin = false,
   opportunities = [],
   onSelectOpportunity,
   onSyncCompleted,
@@ -151,12 +152,12 @@ export default function UrgencyTicker({
             </span>
           </div>
 
-          <button
+          {isAdmin && (<button
             type="button"
             onClick={handleInstantSync}
             disabled={syncing}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary border border-hairline transition-all text-mono-micro font-mono-micro uppercase text-xs whitespace-nowrap flex-shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-            title="Trigger multi-source web and email scrape pipeline"
+            title="Refresh public web sources"
           >
             <span
               className={`material-symbols-outlined text-[14px] ${
@@ -165,8 +166,8 @@ export default function UrgencyTicker({
             >
               sync
             </span>
-            <span>{syncing ? 'Ingesting...' : 'Sync Now'}</span>
-          </button>
+            <span>{syncing ? 'Ingesting...' : 'Refresh web sources'}</span>
+          </button>)}
         </div>
       </div>
     </section>

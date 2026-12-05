@@ -133,7 +133,7 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
             <span>{activeTab === 'topology' ? 'Audit Logs' : 'Topology'}</span>
           </button>
 
-          <button
+          {isAdmin && (<button
             type="button"
             onClick={handleSyncAll}
             disabled={syncingAll}
@@ -147,7 +147,7 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
               sync
             </span>
             <span>{syncingAll ? 'Crawling...' : 'Sync Targets'}</span>
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -363,7 +363,7 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline">
-                      <button
+                      {isAdmin && (<button
                         type="button"
                         onClick={() => handleToggle(src.name)}
                         disabled={togglingSource === src.name}
@@ -379,16 +379,16 @@ export default function CrawlerTopologyView({ onSyncCompleted, isAdmin }) {
                             ? 'Disable Node'
                             : 'Enable Node'}
                         </span>
-                      </button>
+                      </button>)}
 
-                      <button
+                      {isAdmin && (<button
                         type="button"
                         onClick={handleSyncAll}
                         disabled={syncingAll}
                         className="min-h-8 px-2.5 py-1 rounded-md bg-surface-container-high hover:bg-surface-container-highest text-secondary text-mono-micro font-mono-micro border border-hairline transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                       >
                         {syncingAll ? 'Syncing...' : 'Sync Node'}
-                      </button>
+                      </button>)}
                     </div>
                   </div>
                 );

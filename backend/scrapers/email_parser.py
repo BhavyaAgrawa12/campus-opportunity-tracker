@@ -4,6 +4,7 @@ import re
 from datetime import date, datetime, timezone
 from email import message_from_string
 from email.message import Message
+from email.utils import parsedate_to_datetime
 from typing import Any
 from bs4 import BeautifulSoup
 
@@ -94,11 +95,18 @@ class EmailOpportunityParser:
                     txt = BeautifulSoup(txt, "html.parser").get_text(separator=" ")
                 body_text = txt
 
-        return cls.parse_fields(
+        draft = cls.parse_fields(
             subject=subject,
             body_text=body_text.strip(),
             sender=from_header,
         )
+        if draft and msg.get("Date"):
+            try:
+                sent_at = parsedate_to_datetime(msg["Date"])
+                draft.posted_at = sent_at.replace(tzinfo=sent_at.tzinfo or timezone.utc).astimezone(timezone.utc)
+            except (TypeError, ValueError, OverflowError):
+                pass
+        return draft
 
     @classmethod
     def parse_fields(

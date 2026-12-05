@@ -7,7 +7,7 @@ import logging
 import re
 import socket
 import ssl
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -234,11 +234,14 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
 
         allowlist = [s.sender_email.strip() for s in (account.sender_allowlist or []) if s.active]
         email_ids = []
+        cutoff = datetime.now(timezone.utc).date() - timedelta(days=30)
+        month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[cutoff.month - 1]
+        since = f"{cutoff.day}-{month}-{cutoff.year}"
 
         if selected_folder in ("INBOX", "[Gmail]/All Mail"):
             # Try Gmail X-GM-RAW label query first
             try:
-                typ, data = client.search(None, f'X-GM-RAW "label:{tag}"')
+                typ, data = client.search(None, 'SINCE', since, f'X-GM-RAW "label:{tag}"')
                 if typ == "OK" and data[0]:
                     email_ids = data[0].split()
             except Exception as e:
@@ -252,7 +255,7 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
                     f'(OR (HEADER Subject "{tag}") (TEXT "{tag}"))',
                 ]:
                     try:
-                        typ, data = client.search(None, q)
+                        typ, data = client.search(None, "SINCE", since, q)
                         if typ == "OK" and data[0]:
                             email_ids = data[0].split()
                             if email_ids:
@@ -265,7 +268,7 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
                 filtered_ids = []
                 for sender in allowlist:
                     try:
-                        typ, data = client.search(None, f'(FROM "{sender}")')
+                        typ, data = client.search(None, 'SINCE', since, f'(FROM "{sender}")')
                         if typ == "OK" and data[0]:
                             sender_ids = set(data[0].split())
                             filtered_ids.extend([eid for eid in email_ids if eid in sender_ids])
@@ -276,16 +279,16 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
             # We are inside the dedicated Nomination mailbox folder
             if allowlist:
                 for sender in allowlist:
-                    typ, data = client.search(None, f'(FROM "{sender}")')
+                    typ, data = client.search(None, 'SINCE', since, f'(FROM "{sender}")')
                     if typ == "OK" and data[0]:
                         email_ids.extend(data[0].split())
             else:
-                typ, data = client.search(None, "ALL")
+                typ, data = client.search(None, "SINCE", since)
                 if typ == "OK" and data[0]:
                     email_ids = data[0].split()
 
         # Limit to the most recent messages
-        unique_ids = list(dict.fromkeys(email_ids))
+        unique_ids = sorted(set(email_ids), key=int)
         selected_ids = unique_ids[-limit:] if len(unique_ids) > limit else unique_ids
 
         for eid in reversed(selected_ids):

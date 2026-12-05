@@ -218,7 +218,7 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
               POORNIMA PLACEMENT CELL SIMULATOR
             </span>
             <p className="text-body-sm text-on-surface font-medium mt-0.5 wrap-anywhere">
-              Simulate college inbox sync with verified Nomination circulars
+              Import sample circulars for a demo. For recent college emails, use Sync on your connected mailbox below.
             </p>
           </div>
           <button

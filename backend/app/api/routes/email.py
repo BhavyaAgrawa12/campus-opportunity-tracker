@@ -215,7 +215,7 @@ def sync_email_account(
     )
     return {
         "status": "success",
-        "message": f"Successfully synced mailbox for {account.email}",
+        "message": f"Last 30 days: {results['records_found']} matching emails, {results['records_added']} new listings, {results['duplicates']} duplicates.",
         "data": results,
     }
 
