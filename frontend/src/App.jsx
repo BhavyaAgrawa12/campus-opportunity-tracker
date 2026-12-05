@@ -586,6 +586,7 @@ export default function App() {
           {/* VIEW 1: Radar & Opportunity Bento Feed */}
           {activeTab === 'radar' && (
             <div className="space-y-5 sm:space-y-6 w-full min-w-0">
+              <header className="board-heading"><h1>Opportunity<br/><span>board.</span></h1><div className="board-mark" aria-hidden="true"><b>↗</b></div></header>
               {/* Prime Match Bento Hero */}
               {primeMatchOpportunity && (
                 <PrimeMatchHero

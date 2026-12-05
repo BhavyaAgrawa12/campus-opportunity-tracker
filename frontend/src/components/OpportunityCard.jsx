@@ -2,13 +2,13 @@ import React from 'react';
 import { safeHttpUrl } from '../utils/url';
 
 const CATEGORY_COLORS = {
-  hackathon: 'bg-purple-950/40 text-purple-300 border-purple-800/40',
-  job: 'bg-blue-950/40 text-blue-300 border-blue-800/40',
-  internship: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40',
-  scholarship: 'bg-amber-950/40 text-amber-300 border-amber-800/40',
-  nomination: 'bg-rose-950/40 text-rose-300 border-rose-800/40',
-  workshop: 'bg-cyan-950/40 text-cyan-300 border-cyan-800/40',
-  competition: 'bg-indigo-950/40 text-indigo-300 border-indigo-800/40',
+  hackathon: 'bg-purple-200 text-purple-950 border-purple-800/40',
+  job: 'bg-blue-200 text-blue-950 border-blue-800/40',
+  internship: 'bg-emerald-200 text-emerald-950 border-emerald-800/40',
+  scholarship: 'bg-amber-200 text-amber-950 border-amber-800/40',
+  nomination: 'bg-rose-200 text-rose-950 border-rose-800/40',
+  workshop: 'bg-cyan-200 text-cyan-950 border-cyan-800/40',
+  competition: 'bg-indigo-200 text-indigo-950 border-indigo-800/40',
   default: 'bg-surface-container text-on-surface-variant border-hairline',
 };
 
@@ -66,7 +66,7 @@ export default function OpportunityCard({
   const categoryStyle = CATEGORY_COLORS[category] || CATEGORY_COLORS.default;
 
   return (
-    <article className="group relative bg-surface-container-low hover:bg-surface-container rounded-xl border border-hairline hover:border-hairline/80 p-3.5 sm:p-5 shadow-sm hover:shadow-bento-card transition-all duration-200 flex flex-col justify-between w-full max-w-full min-w-0 overflow-hidden">
+    <article className="opportunity-card group relative bg-surface-container-low hover:bg-surface-container rounded-xl border border-hairline hover:border-hairline/80 p-3.5 sm:p-5 shadow-sm hover:shadow-bento-card transition-all duration-200 flex flex-col justify-between w-full max-w-full min-w-0 overflow-hidden">
       <div className="min-w-0 w-full">
         {/* Top Header: Source, Category, Match Score & Bookmark */}
         <div className="flex items-start justify-between gap-2 mb-2.5 sm:mb-3 min-w-0">
@@ -265,9 +265,10 @@ export default function OpportunityCard({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open application portal for ${title}`}
-            className="min-h-8 min-w-8 p-1.5 rounded-md bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-secondary border border-hairline transition flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            className="apply-link min-h-8 min-w-8 p-1.5 rounded-md bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-secondary border border-hairline transition flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             title="Open application portal"
           >
+            <strong className="px-1 text-xs">Apply</strong>
             <span className="material-symbols-outlined text-[16px] block">
               arrow_outward
             </span>

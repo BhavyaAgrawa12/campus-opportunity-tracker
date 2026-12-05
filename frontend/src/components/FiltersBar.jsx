@@ -35,7 +35,7 @@ export default function FiltersBar({
     sortBy !== 'posted_at';
 
   return (
-    <div className="bg-surface-container-low border border-hairline rounded-xl p-3 sm:p-4 shadow-sm space-y-2.5 sm:space-y-3 w-full max-w-full min-w-0 overflow-hidden">
+    <div className="board-filters bg-surface-container-low border border-hairline rounded-xl p-3 sm:p-4 shadow-sm space-y-2.5 sm:space-y-3 w-full max-w-full min-w-0 overflow-hidden">
       {/* Top row: Search input + Sorting + Live/Expired Filter */}
       <div className="flex flex-col md:flex-row gap-2.5 sm:gap-3 items-stretch md:items-center justify-between w-full min-w-0">
         {/* Search */}
