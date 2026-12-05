@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
-from email import message_from_string
+from email import message_from_string, policy
 from email.message import Message
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -72,8 +72,8 @@ def classify_email_content(subject: str, body: str) -> OpportunityCategory:
 class EmailOpportunityParser:
     @classmethod
     def parse_raw_email(cls, raw_email_str: str, default_sender: str = "Placement Cell") -> OpportunityDraft | None:
-        msg: Message = message_from_string(raw_email_str)
-        subject = msg.get("Subject", "Campus Opportunity").strip()
+        msg: Message = message_from_string(raw_email_str, policy=policy.default)
+        subject = " ".join(msg.get("Subject", "Campus Opportunity").split())
         from_header = msg.get("From", default_sender).strip()
 
         body_text = ""
@@ -121,7 +121,7 @@ class EmailOpportunityParser:
         clean_subject = re.sub(r"^(Fwd?:|Re:|\[.*?\])\s*", "", subject, flags=re.IGNORECASE).strip()
         category = classify_email_content(clean_subject, body_text)
 
-        links = extract_links(body_text)
+        links = [url for url in extract_links(body_text) if len(url) <= 500]
         preferred_link = None
         for link in links:
             lower_link = link.lower()
@@ -131,7 +131,7 @@ class EmailOpportunityParser:
         if not preferred_link and links:
             preferred_link = links[0]
         if not preferred_link:
-            preferred_link = f"mailto:{sender}" if "@" in sender else "https://poornima.edu.in/placements"
+            preferred_link = f"mailto:{sender}" if "@" in sender and len(sender) <= 493 else "https://poornima.edu.in/placements"
 
         org_name = "Campus Placement Cell"
         comp_match = re.search(r"\b(?:hiring|drive|recruitment|at|from)\b\s*[:\-]?\s*([A-Za-z0-9&. ]{2,30})", clean_subject, re.IGNORECASE)
@@ -161,7 +161,7 @@ class EmailOpportunityParser:
             snippet = snippet[:400] + "..."
 
         return OpportunityDraft(
-            title=clean_subject or "Campus Opportunity",
+            title=clean_subject[:255].rstrip() or "Campus Opportunity",
             organization=org_name,
             category=category,
             source="college_email",

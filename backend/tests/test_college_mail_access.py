@@ -28,3 +28,16 @@ def test_college_nomination_requires_college_student(client):
     params = parse_qs(chooser.query)
     assert params["Email"] == ["student@poornima.edu.in"]
     assert unquote(params["continue"][0]) == 'https://mail.google.com/mail/#search/subject:"Summer Internship"'
+
+
+def test_folded_gmail_nomination_subject_fits_database():
+    from email.header import Header
+    from scrapers.email_parser import EmailOpportunityParser
+
+    for subject in ("Nomination Form \u2013 Campus Hiring " + "Branch " * 18,
+                    "Nomination Form \u2013 Campus Hiring " + "Branch " * 55):
+        encoded = Header(subject.strip(), "utf-8", maxlinelen=60).encode(linesep="\r\n")
+        raw = f"Subject: {encoded}\r\n\r\nApply at https://example.org/form"
+        draft = EmailOpportunityParser.parse_raw_email(raw)
+        assert draft.title == subject.strip()[:255].rstrip()
+        assert draft.application_url == "https://example.org/form"
