@@ -1,4 +1,4 @@
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from test_saved_applications import _create_opp, _headers, _register
 
@@ -20,4 +20,8 @@ def test_college_nomination_requires_college_student(client):
     assert client.get(detail, headers=student).status_code == 200
     result = client.get(detail + "/college-mail", headers=student, follow_redirects=False)
     assert result.status_code == 303
-    assert unquote(result.headers["location"]) == 'https://mail.google.com/mail/u/student@poornima.edu.in/#search/subject:"Summer Internship"'
+    chooser = urlsplit(result.headers["location"])
+    assert (chooser.netloc, chooser.path) == ("accounts.google.com", "/AccountChooser")
+    params = parse_qs(chooser.query)
+    assert params["Email"] == ["student@poornima.edu.in"]
+    assert unquote(params["continue"][0]) == 'https://mail.google.com/mail/#search/subject:"Summer Internship"'

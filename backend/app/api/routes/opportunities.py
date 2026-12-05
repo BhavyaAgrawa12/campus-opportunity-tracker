@@ -1,4 +1,4 @@
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from fastapi.responses import RedirectResponse
 from typing import Annotated
 from pydantic import Field
@@ -281,8 +281,9 @@ def open_college_mail(opportunity_id: UUID, db: DbDep, user: CurrentUser):
         raise HTTPException(404, "College nomination not found.")
     subject = opportunity.title.replace('"', ' ').replace("\n", " ").replace("\r", " ")
     search = quote(f'subject:"{subject}"', safe="")
-    address = quote(user.email, safe="")
-    return RedirectResponse(f"https://mail.google.com/mail/u/{address}/#search/{search}",
+    gmail = f"https://mail.google.com/mail/#search/{search}"
+    params = urlencode({"Email": user.email, "continue": gmail})
+    return RedirectResponse(f"https://accounts.google.com/AccountChooser?{params}",
                             status_code=303, headers={"Cache-Control": "private, no-store"})
 
 
