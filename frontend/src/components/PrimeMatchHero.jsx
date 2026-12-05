@@ -221,7 +221,7 @@ export default function PrimeMatchHero({
       )}
 
       {/* Action Footer Button Group */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-hairline z-10 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 sm:pt-3 border-t border-outline/40 z-10 w-full min-w-0">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"

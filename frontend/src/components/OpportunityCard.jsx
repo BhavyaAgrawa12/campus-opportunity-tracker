@@ -219,7 +219,7 @@ export default function OpportunityCard({
       </div>
 
       {/* Footer: Pipeline Status Selector & Direct Action */}
-      <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
+      <div className="pt-3 border-t border-outline/40 flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
         {/* Quick Pipeline Status Dropdown */}
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase hidden sm:inline flex-shrink-0">
