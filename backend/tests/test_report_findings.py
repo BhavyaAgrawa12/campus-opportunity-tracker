@@ -236,3 +236,62 @@ def test_gmail_sends_multipart_code(monkeypatch):
     assert message["To"] == "student@example.org"
     assert [part.get_content_type() for part in message.get_payload()] == ["text/plain", "text/html"]
     assert sent.kwargs["headers"]["Authorization"] == "Bearer fixture-access"
+
+def test_render_peer_uses_last_ingress_hop(monkeypatch):
+    from fastapi import Request
+    from app.core.request_peer import request_peer
+    monkeypatch.setenv("RENDER", "true")
+    def peer(header):
+        request = Request({"type": "http", "client": ("10.0.0.1", 80),
+                           "headers": [(b"x-forwarded-for", header)]})
+        return request_peer(request)
+    assert peer(b"192.0.2.10, 203.0.113.6") == "203.0.113.6"
+    assert peer(b"invalid") == "10.0.0.1"
+
+
+def test_shared_egress_keeps_separate_account_budgets(client, monkeypatch):
+    from contextlib import contextmanager
+    from fastapi import Request, HTTPException
+    from app.api.routes.auth import _auth_attempt
+    from app.api.deps import get_db
+    from app.main import app
+    monkeypatch.setenv("RENDER", "true")
+    request = Request({"type":"http", "client":("10.0.0.1", 80), "headers":[]})
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        for _ in range(25):
+            _auth_attempt(request, db, "a@example.org", "login")
+        with pytest.raises(HTTPException) as error:
+            _auth_attempt(request, db, "a@example.org", "login")
+        assert error.value.status_code == 429
+        _auth_attempt(request, db, "b@example.org", "login")
+
+
+def test_code_cooldown_applies_across_gmail_aliases(client, monkeypatch):
+    from app.api.routes import auth
+    sender = Mock()
+    monkeypatch.setattr(auth, "send_code", sender)
+    path = "/api/auth/email-code"
+    def issue(email):
+        return client.post(path, json={"email":email, "purpose":"register"})
+    assert issue("sample.owner@gmail.com").status_code == 202
+    limited = issue("sampleowner+demo@gmail.com")
+    assert limited.status_code == 429
+    assert 0 < int(limited.headers["Retry-After"]) <= 90
+    assert sender.call_count == 1
+
+
+@pytest.mark.parametrize(("label","maximum"), [("delivery-hour",30),("delivery-day",150)])
+def test_exhausted_sender_budget_prevents_provider_call(client, monkeypatch, label, maximum):
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+    from app.api.routes import auth
+    from app.models.rate_limit import AuthRateLimit
+    sender = Mock()
+    monkeypatch.setattr(auth, "send_code", sender)
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        db.add(AuthRateLimit(key="account:" + hashlib.sha256(label.encode()).hexdigest(),
+                             count=maximum, window_expires_at=datetime.now(timezone.utc)+timedelta(minutes=5)))
+        db.commit()
+    result = client.post("/api/auth/email-code", json={"email":"budget@example.org", "purpose":"register"})
+    assert result.status_code == 429
+    sender.assert_not_called()

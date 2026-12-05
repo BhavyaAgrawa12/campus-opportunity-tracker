@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
+from app.core.request_peer import request_peer
 from app.core.config import settings
 from app.core.database import Base, engine, SessionLocal
 from app.api.routes.scrapers import seed_sources
@@ -100,7 +101,7 @@ app.add_middleware(LimitedRequestBody)
 async def add_security_headers(request, call_next):
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     public_read = request.method == "GET" and request.url.path.startswith(("/api/opportunities", "/api/scrapers"))
-    if public_read and not public_read_allowed(request.client.host if request.client else "unknown", time.monotonic()):
+    if public_read and not public_read_allowed(request_peer(request), time.monotonic()):
         response = JSONResponse({"detail": "Too many requests"}, status_code=429, headers={"Retry-After": "60"})
     elif media_type in {"text/xml", "application/xml"} or media_type.endswith("+xml"):
         response = JSONResponse({"detail": "XML requests are unsupported"}, status_code=415)

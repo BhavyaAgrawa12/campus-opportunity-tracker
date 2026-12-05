@@ -6,6 +6,7 @@ from email.message import EmailMessage
 import httpx
 from app.models.email_proof import EmailProof
 from html import escape
+from app.core.request_peer import request_peer as _extract_client_ip
 import hashlib
 import os
 import secrets
@@ -93,8 +94,24 @@ def _clear_auth_cookies(response: Response, request: Request) -> None:
         )
 
 
-def _extract_client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+def _auth_attempt(request, db, email, operation):
+    if os.getenv("RENDER", "").lower() == "true":
+        # On the hosted path multiple users can share a Vercel egress address.
+        # Separate account budgets while retaining a larger peer-wide spray limit.
+        peer = _extract_client_ip(request)
+        _check_auth_rate_limit(request, db, "edge:" + peer, attempts=300)
+        _check_auth_rate_limit(request, db, operation + ":" + email)
+    else:
+        _check_auth_rate_limit(request, db)
+        if operation == "login":
+            _check_auth_rate_limit(request, db, email)
+
+
+def _delivery_address(email):
+    local, domain = email.lower().rsplit("@", 1)
+    if domain in {"gmail.com", "googlemail.com"}:
+        return local.split("+", 1)[0].replace(".", "") + "@gmail.com"
+    return email.lower()
 
 
 def _check_auth_rate_limit(request: Request, db: DbDep, account: str | None = None, *,
@@ -196,8 +213,12 @@ def send_code(email: str, purpose: str, code: str):
 @router.post("/email-code", status_code=202)
 def request_code(payload: CodeRequest, request: Request, db: DbDep):
     email = payload.email.lower()
-    _check_auth_rate_limit(request, db)
-    _check_auth_rate_limit(request, db, "email-code:" + email, attempts=3, window=900)
+    address = _delivery_address(email)
+    _auth_attempt(request, db, address, "request-code")
+    _check_auth_rate_limit(request, db, "resend:" + address + ":" + payload.purpose, attempts=1, window=90)
+    _check_auth_rate_limit(request, db, "email-code:" + address, attempts=3, window=900)
+    _check_auth_rate_limit(request, db, "delivery-hour", attempts=30, window=3600)
+    _check_auth_rate_limit(request, db, "delivery-day", attempts=150, window=86400)
     code = secrets.token_hex(8)
     now = datetime.now(timezone.utc)
     db.execute(delete(EmailProof).where(EmailProof.expires_at <= now))
@@ -245,7 +266,7 @@ def change_password(payload: PasswordChange, request: Request, response: Respons
 
 @router.post("/reset-password", status_code=204)
 def reset_password(payload: PasswordReset, request: Request, db: DbDep):
-    _check_auth_rate_limit(request, db)
+    _auth_attempt(request, db, payload.email, "reset_password")
     if len(payload.password.encode()) > 72:
         raise HTTPException(422, "Password must be at most 72 bytes")
     user = db.scalar(select(User).where(User.email == payload.email.lower()).with_for_update())
@@ -260,7 +281,7 @@ def reset_password(payload: PasswordReset, request: Request, db: DbDep):
 def register(
     payload: UserCreate, request: Request, response: Response, db: DbDep
 ) -> Token:
-    _check_auth_rate_limit(request, db)
+    _auth_attempt(request, db, payload.email, "register")
     if len(payload.password.encode("utf-8")) > 72:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -299,8 +320,7 @@ def register(
 def login(
     payload: UserLogin, request: Request, response: Response, db: DbDep
 ) -> Token:
-    _check_auth_rate_limit(request, db)
-    _check_auth_rate_limit(request, db, payload.email)
+    _auth_attempt(request, db, payload.email, "login")
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     valid = len(payload.password.encode("utf-8")) <= 72 and verify_password(
         payload.password, user.password_hash if user else _DUMMY_HASH

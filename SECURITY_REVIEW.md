@@ -21,3 +21,11 @@ The source catalog now seeds during startup. The public read limiter is per appl
 Configure a backend-only Resend sending key and verified sender before enabling production registration and recovery. Verify delivery to a controlled inbox, complete registration and reset through the Vercel frontend, and confirm that a previous session is rejected. The automated suite mocks delivery. Existing accounts retain their stored passwords and must sign in again after the deployment. Their original email ownership has not been retroactively verified.
 
 The local SQLite timing covers the fixture and machine used for the test. Production latency, PostgreSQL concurrency under load, reverse-proxy client addresses, and real IMAP connections require environment-specific checks.
+
+## December re-check
+
+Hosted authentication uses separate per-account and per-operation budgets and a larger 300-attempt/minute peer budget. On Render public ingress the application reads the last forwarded IP, falling back to the socket peer for missing or invalid values. Vercel egress can still aggregate multiple browsers. Test coverage simulates shared egress; production client attribution across multiple networks has not been measured.
+
+Code delivery enforces a 90-second per-recipient and purpose cooldown, three attempts per recipient per 15 minutes, and shared provider budgets of 30/hour and 150/day. Gmail address aliases count toward the same recipient quota. These limits bound email volume; reaching a shared quota temporarily pauses delivery.
+
+Registration omits role from its input schema and assigns student privileges on the server. The tracked tree contains no academic PDF or DOCX; historical commits still contain the previously published material. GET /scrapers performs a read-only query. Imported duplicates remain read-only; authorized editors can correct existing listings through the update route. This preserves manual corrections when an upstream source changes.
