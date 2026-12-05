@@ -11,7 +11,10 @@ def test_college_nomination_requires_college_student(client):
     detail = f'/api/opportunities/{listing["id"]}'
     client.cookies.clear()
 
-    for headers in ({}, outsider, admin):
+    for path in ("/api/opportunities", "/api/opportunities/metrics", detail, detail + "/college-mail"):
+        assert client.get(path).status_code == 401
+
+    for headers in (outsider, admin):
         assert client.get("/api/opportunities", headers=headers).json()["total"] == 0
         assert client.get(detail, headers=headers).status_code == 404
         assert client.get(detail + "/college-mail", headers=headers).status_code in (401, 403)

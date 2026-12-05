@@ -80,6 +80,13 @@ function computeMatch(opp, user) {
 }
 
 export default function App() {
+  const { user, loading } = useAuth();
+  if (loading) return <main role="status" className="p-6">Checking your session…</main>;
+  if (!user) return <AuthModal isOpen />;
+  return <Dashboard key={user.id} />;
+}
+
+function Dashboard() {
   const { user } = useAuth();
 
   // Navigation & Modals

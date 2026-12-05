@@ -8,7 +8,7 @@ A minor project by Bhavya Agrawal. I built it to bring internships, jobs, hackat
 
 - Browse opportunities by category, location and deadline, and open the original listing to apply.
 - Save listings and track each application from saved to selected or rejected, with personal notes.
-- Sign in to keep your list across devices. Guests can save and track listings in the current browser.
+- Sign in or create an account to browse opportunities and keep your saved listings and application pipeline across devices.
 - Add skills and a preferred role to get profile-based matches and in-app reminders.
 - See which public sources feed the dashboard and when they last ran.
 

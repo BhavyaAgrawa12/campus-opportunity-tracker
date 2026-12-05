@@ -2,6 +2,8 @@ from contextlib import contextmanager
 from time import perf_counter
 from unittest.mock import Mock
 
+from test_saved_applications import _register
+
 import jwt
 import pytest
 from sqlalchemy import insert
@@ -48,11 +50,13 @@ def test_staging_rejects_example_secret():
 
 
 def test_feed_bounds(client):
+    _register(client)
     for params in [[("skills", "x")] * 500, {"location": "x"*10000}, {"domain": "y"*10000}]:
         assert client.get("/api/opportunities", params=params).status_code == 422
 
 
 def test_aggregate_metrics_and_literal_search(client):
+    _register(client)
     with contextmanager(app.dependency_overrides[get_db])() as db:
         row = {"title": "Engineer", "organization": "Test", "category": "job", "source": "test", "application_url": "https://example.org"}
         for _ in range(50):

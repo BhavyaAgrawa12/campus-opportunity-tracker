@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.models.admin_action import AdminAction
-from app.api.deps import CurrentUser, DbDep, OptionalUser, can_view_college_mail
+from app.api.deps import CurrentUser, DbDep, can_view_college_mail
 from app.models.enums import (
     OpportunityCategory,
     OpportunityStatus,
@@ -33,7 +33,7 @@ def _require_admin_or_coordinator(user: User) -> None:
 
 
 @router.get("/metrics")
-def get_opportunity_metrics(db: DbDep, user: OptionalUser, response: Response) -> dict:
+def get_opportunity_metrics(db: DbDep, user: CurrentUser, response: Response) -> dict:
     """Returns dynamic counts for opportunities categorized by type and status."""
     today = date.today()
     expired = or_(Opportunity.status == OpportunityStatus.expired, Opportunity.deadline < today)
@@ -174,7 +174,7 @@ def _apply_domain_filter(stmt, domain: str):
 @router.get("", response_model=OpportunityList)
 def list_opportunities(
     db: DbDep,
-    user: OptionalUser,
+    user: CurrentUser,
     response: Response,
     category: OpportunityCategory | None = None,
     status_: OpportunityStatus | None = Query(default=None, alias="status"),
@@ -288,7 +288,7 @@ def open_college_mail(opportunity_id: UUID, db: DbDep, user: CurrentUser):
 
 
 @router.get("/{opportunity_id}", response_model=OpportunityRead)
-def get_opportunity(opportunity_id: UUID, db: DbDep, user: OptionalUser, response: Response) -> Opportunity:
+def get_opportunity(opportunity_id: UUID, db: DbDep, user: CurrentUser, response: Response) -> Opportunity:
     opp = db.scalar(
         select(Opportunity)
         .options(selectinload(Opportunity.applications))

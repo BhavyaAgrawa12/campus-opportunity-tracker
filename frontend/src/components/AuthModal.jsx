@@ -32,7 +32,7 @@ export default function AuthModal({ isOpen, onClose }) {
       window.history.replaceState(null, '', window.location.pathname);
     }
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -86,7 +86,7 @@ export default function AuthModal({ isOpen, onClose }) {
       } else {
         await login(email, password);
       }
-      onClose();
+      onClose?.();
     } catch (err) {
       setError(err.message || 'Authentication failed. Please verify credentials.');
     } finally {
@@ -98,7 +98,7 @@ export default function AuthModal({ isOpen, onClose }) {
     <div
       onPointerDownCapture={event => { backdropPress.current = event.target === event.currentTarget; }}
       onClick={event => {
-        if (backdropPress.current && event.target === event.currentTarget) onClose();
+        if (backdropPress.current && event.target === event.currentTarget) onClose?.();
         backdropPress.current = false;
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
@@ -120,14 +120,14 @@ export default function AuthModal({ isOpen, onClose }) {
               {reset ? 'Reset your password' : isRegister ? 'Create your account' : 'Welcome back'}
             </h2>
           </div>
-          <button
+          {onClose && <button
             type="button"
             onClick={onClose}
             aria-label="Close sign in dialog"
             className="min-h-9 min-w-9 p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface border border-hairline transition flex-shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
+          </button>}
         </div>
 
         {/* Form Body */}
