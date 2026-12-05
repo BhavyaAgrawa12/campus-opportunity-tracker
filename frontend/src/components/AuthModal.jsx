@@ -25,7 +25,10 @@ export default function AuthModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    setError('');
+    if (new URLSearchParams(window.location.search).get('signin') === 'retry') {
+      setError('Google sign-in could not finish. Try again with a Gmail or Google Workspace account, or use email below.');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -115,6 +118,10 @@ export default function AuthModal({ isOpen, onClose }) {
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 text-body-sm">
+          {!reset && <div className="space-y-3">
+            <a href="/api/auth/google/start" className="flex min-h-11 items-center justify-center rounded-lg border border-secondary bg-secondary text-white font-bold">Continue with Google</a>
+            <p className="text-center text-xs text-on-surface-variant">or use your email and password</p>
+          </div>}
           {error && (
             <div role="alert" className="p-3 text-xs bg-error-container/20 border border-error/40 text-error rounded-xl wrap-anywhere">
               {error}

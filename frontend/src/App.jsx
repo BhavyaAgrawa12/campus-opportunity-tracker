@@ -87,7 +87,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('radar'); // 'radar' | 'pipeline' | 'saved' | 'scrapers'
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(() => new URLSearchParams(window.location.search).get('signin') === 'retry' );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);

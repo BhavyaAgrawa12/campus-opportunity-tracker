@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./cot.db"
     GMAIL_SENDER_ADDRESS: str = "jarvis787834@gmail.com"
+    GOOGLE_SIGNIN_REDIRECT_URI: str = "https://campus-opportunity-tracker.vercel.app/api/auth/google/callback"
     GMAIL_CLIENT_ID: str = ""
     GMAIL_CLIENT_SECRET: str = ""
     GMAIL_REFRESH_TOKEN: str = ""
