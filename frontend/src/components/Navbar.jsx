@@ -38,21 +38,8 @@ export default function Navbar({
             onClick={() => setActiveTab('radar')}
             className="flex items-center gap-2 sm:gap-3 cursor-pointer select-none group min-w-0 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
-            {/* Radar emblem icon */}
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-high border border-hairline flex items-center justify-center text-primary group-hover:border-primary/50 transition flex-shrink-0">
-              <span className="material-symbols-outlined text-[17px] sm:text-[19px]">
-                radar
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
-              <span className="font-headline-md text-[15px] sm:text-headline-md tracking-tight font-bold text-on-surface truncate">
-                RADAR
-                <span className="text-primary font-mono text-[13px] sm:text-[14px] hidden sm:inline"> // OP-TRACK</span>
-              </span>
-              <span className="hidden sm:inline-block font-mono-micro text-mono-micro px-1.5 py-0.5 rounded bg-surface-container-high text-primary tracking-widest border border-hairline flex-shrink-0">
-                v2.4
-              </span>
-            </div>
+            <img src="/campus-radar.png" alt="" width="36" height="36" className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex-shrink-0" />
+            <span className="font-display font-extrabold leading-none tracking-tight text-on-surface text-sm sm:text-xl">Campus Radar</span>
           </button>
 
           {/* Quick desktop links */}
