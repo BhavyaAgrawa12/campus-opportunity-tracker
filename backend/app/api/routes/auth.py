@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
+import base64
+from email.message import EmailMessage
 import httpx
 from app.models.email_proof import EmailProof
 from html import escape
@@ -142,7 +144,7 @@ class PasswordReset(BaseModel):
 
 
 def send_code(email: str, purpose: str, code: str):
-    if not settings.RESEND_API_KEY or not settings.EMAIL_FROM:
+    if not settings.GMAIL_REFRESH_TOKEN and not (settings.RESEND_API_KEY and settings.EMAIL_FROM):
         raise HTTPException(503, "Account email delivery is unavailable")
     registration = purpose == "register"
     heading = "Verify your email" if registration else "Reset your password"
@@ -162,6 +164,23 @@ def send_code(email: str, purpose: str, code: str):
         <p style="border-top:1px solid #d8dee8;padding-top:16px;color:#536075;font-size:13px">{footer}</p>
       </div></div>"""
     try:
+        if settings.GMAIL_REFRESH_TOKEN:
+            token = httpx.post("https://oauth2.googleapis.com/token", data={
+                "client_id": settings.GMAIL_CLIENT_ID, "client_secret": settings.GMAIL_CLIENT_SECRET,
+                "refresh_token": settings.GMAIL_REFRESH_TOKEN, "grant_type": "refresh_token",
+            }, timeout=10)
+            token.raise_for_status()
+            message = EmailMessage()
+            message["To"] = email
+            message["Subject"] = subject
+            message.set_content(text)
+            message.add_alternative(html, subtype="html")
+            raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+            sent = httpx.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                              headers={"Authorization": "Bearer " + token.json()["access_token"]},
+                              json={"raw": raw}, timeout=10)
+            sent.raise_for_status()
+            return
         result = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},

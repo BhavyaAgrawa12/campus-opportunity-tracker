@@ -14,12 +14,15 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     DATABASE_URL: str = "sqlite:///./cot.db"
+    GMAIL_CLIENT_ID: str = ""
+    GMAIL_CLIENT_SECRET: str = ""
+    GMAIL_REFRESH_TOKEN: str = ""
     RESEND_API_KEY: str = ""
     EMAIL_FROM: str = ""
 
     @property
     def require_email_proof(self) -> bool:
-        return bool(self.RESEND_API_KEY or self.ENVIRONMENT.lower() not in {"test", "development"} or os.getenv("RENDER", "").lower() == "true")
+        return bool(self.GMAIL_REFRESH_TOKEN or self.RESEND_API_KEY or self.ENVIRONMENT.lower() not in {"test", "development"} or os.getenv("RENDER", "").lower() == "true")
 
     REDIS_URL: str = "redis://localhost:6379/0"
     FERNET_KEY: str = ""

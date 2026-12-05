@@ -219,3 +219,20 @@ def test_source_catalog_is_read_only_and_filters_legacy_addresses(client):
     assert response.json() == []
     with contextmanager(app.dependency_overrides[get_db])() as db:
         assert len(db.scalars(select(Source)).all()) == 1
+
+
+def test_gmail_sends_multipart_code(monkeypatch):
+    import base64
+    from email import message_from_bytes
+    from app.api.routes import auth
+    monkeypatch.setattr(settings, "GMAIL_REFRESH_TOKEN", "fixture")
+    token = Mock()
+    token.json.return_value = {"access_token": "fixture-access"}
+    post = Mock(side_effect=[token, Mock()])
+    monkeypatch.setattr(auth.httpx, "post", post)
+    auth.send_code("student@example.org", "register", "sample-code")
+    sent = post.call_args
+    message = message_from_bytes(base64.urlsafe_b64decode(sent.kwargs["json"]["raw"]))
+    assert message["To"] == "student@example.org"
+    assert [part.get_content_type() for part in message.get_payload()] == ["text/plain", "text/html"]
+    assert sent.kwargs["headers"]["Authorization"] == "Bearer fixture-access"
