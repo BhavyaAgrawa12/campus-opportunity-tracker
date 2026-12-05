@@ -228,7 +228,10 @@ def test_gmail_sends_multipart_code(monkeypatch):
     monkeypatch.setattr(settings, "GMAIL_REFRESH_TOKEN", "fixture")
     token = Mock()
     token.json.return_value = {"access_token": "fixture-access"}
-    post = Mock(side_effect=[token, Mock()])
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "test")
+    monkeypatch.setattr(settings, "EMAIL_FROM", "onboarding@resend.dev")
+    denied = Mock(status_code=403, text="You can only send testing emails to your own email address")
+    post = Mock(side_effect=[denied, token, Mock()])
     monkeypatch.setattr(auth.httpx, "post", post)
     auth.send_code("student@example.org", "register", "sample-code")
     sent = post.call_args
@@ -295,3 +298,8 @@ def test_exhausted_sender_budget_prevents_provider_call(client, monkeypatch, lab
     result = client.post("/api/auth/email-code", json={"email":"budget@example.org", "purpose":"register"})
     assert result.status_code == 429
     sender.assert_not_called()
+
+def test_eight_digit_password_signup_and_login(client):
+    payload = {"name":"Student", "email":"digits@example.org", "password":"40836195"}
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    assert client.post("/api/auth/login", json=payload).status_code == 200

@@ -11,7 +11,7 @@ class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     verification_code: str | None = Field(default=None, max_length=64)
-    password: str = Field(min_length=12, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
     domain: str | None = Field(default=None, max_length=100)
     skills: list[Annotated[str, Field(max_length=80)]] = Field(default_factory=list, max_length=32)
     location: str | None = Field(default=None, max_length=120)

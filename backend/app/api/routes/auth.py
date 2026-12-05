@@ -157,7 +157,7 @@ class CodeRequest(BaseModel):
 class PasswordReset(BaseModel):
     email: EmailStr
     verification_code: str = Field(max_length=64)
-    password: str = Field(min_length=12, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
 
 
 def send_code(email: str, purpose: str, code: str):
@@ -181,6 +181,21 @@ def send_code(email: str, purpose: str, code: str):
         <p style="border-top:1px solid #d8dee8;padding-top:16px;color:#536075;font-size:13px">{footer}</p>
       </div></div>"""
     try:
+        if settings.RESEND_API_KEY and settings.EMAIL_FROM:
+            result = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+                json={"from": settings.EMAIL_FROM, "to": [email],
+                      "subject": subject, "text": text, "html": html},
+                timeout=10,
+            )
+            # Resend's test sender only delivers to its owner. Other failures
+            # (especially timeouts) must not trigger a second copy of the OTP.
+            restricted = (result.status_code == 403 and
+                          "only send testing emails" in result.text.lower())
+            if not restricted or not settings.GMAIL_REFRESH_TOKEN:
+                result.raise_for_status()
+                return
         if settings.GMAIL_REFRESH_TOKEN:
             token = httpx.post("https://oauth2.googleapis.com/token", data={
                 "client_id": settings.GMAIL_CLIENT_ID, "client_secret": settings.GMAIL_CLIENT_SECRET,
@@ -198,14 +213,6 @@ def send_code(email: str, purpose: str, code: str):
                               json={"raw": raw}, timeout=10)
             sent.raise_for_status()
             return
-        result = httpx.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
-            json={"from": settings.EMAIL_FROM, "to": [email],
-                  "subject": subject, "text": text, "html": html},
-            timeout=10,
-        )
-        result.raise_for_status()
     except httpx.HTTPError as exc:
         raise HTTPException(503, "Account email delivery is unavailable") from exc
 
@@ -245,7 +252,7 @@ def consume_code(db, email, purpose, code):
 
 class PasswordChange(BaseModel):
     current_password: str = Field(max_length=72)
-    new_password: str = Field(min_length=12, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
 
 
 @router.post("/change-password", status_code=204)
