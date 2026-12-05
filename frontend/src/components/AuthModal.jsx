@@ -11,6 +11,8 @@ export default function AuthModal({ isOpen, onClose }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [sending, setSending] = useState(false);
+
   // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,17 +91,12 @@ export default function AuthModal({ isOpen, onClose }) {
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-hairline min-w-0">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-micro text-mono-micro px-1.5 py-0.5 rounded bg-surface-container-high text-primary tracking-widest border border-hairline">
-                RADAR // OP-TRACK
-              </span>
-              <span className="font-mono-micro text-mono-micro text-on-surface-variant">
-                {isRegister ? 'New Student Registration' : 'Cockpit Access'}
-              </span>
+            <div className="flex items-center gap-2 font-semibold text-secondary">
+              <img src="/campus-radar.png" alt="" width="24" height="24" /> Campus Radar
             </div>
-            <h3 id="auth-modal-title" className="font-headline-md text-base sm:text-headline-md font-bold text-on-surface mt-1 wrap-anywhere">
-              {isRegister ? 'Initialize Pilot Profile' : 'Authenticate Credentials'}
-            </h3>
+            <h2 id="auth-modal-title" className="mt-3 text-2xl font-display font-extrabold tracking-tight">
+              {reset ? 'Reset your password' : isRegister ? 'Create your account' : 'Welcome back'}
+            </h2>
           </div>
           <button
             type="button"
@@ -138,36 +135,48 @@ export default function AuthModal({ isOpen, onClose }) {
 
           <div>
             <label htmlFor="auth-email" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
-              Student / Placement Email
+              Email address
             </label>
             <input
               id="auth-email"
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              onChange={(e) => { setEmail(e.target.value); setCode(""); setNotice(""); }}
               placeholder="e.g. student@example.org"
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
             />
           </div>
 
+          {(isRegister || reset) && (
+            <section className="rounded-xl border border-hairline bg-surface p-3 space-y-2">
+              <label htmlFor="auth-code" className="block font-semibold">Email verification code</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="auth-code" autoComplete="one-time-code" placeholder="Enter code" value={code}
+                  onChange={e => setCode(e.target.value)}
+                  className="min-w-0 flex-[1_1_9rem] rounded-lg border border-hairline bg-surface-container-lowest px-3 py-2 font-mono focus:outline-secondary" />
+                <button type="button" disabled={loading || sending} onClick={async e => {
+                  const input = e.currentTarget.form.elements.namedItem('auth-email');
+                  if (!input.reportValidity()) return;
+                  setSending(true); setError(''); setNotice('');
+                  try { await api.requestCode(email, reset ? 'reset' : 'register'); setNotice('Code sent. Check your inbox or Spam folder.'); }
+                  catch (err) { setError(err.message); } finally { setSending(false); }
+                }} className="min-h-11 rounded-lg border border-secondary px-3 font-semibold text-secondary disabled:opacity-60">
+                  {sending ? 'Sending…' : 'Email me a code'}
+                </button>
+              </div>
+            </section>
+          )}
+          {notice && <p role="status" className="rounded-lg bg-secondary-container/30 px-3 py-2 text-secondary">{notice}</p>}
           <div>
-            {(isRegister || reset) && <div className="mb-3">
-              <button type="button" disabled={loading || !email} onClick={async () => {
-                setLoading(true);
-                try { await api.requestCode(email, reset ? "reset" : "register"); setNotice("Check your email for the code."); }
-                catch (err) { setError(err.message); } finally { setLoading(false); }
-              }}>Email me a verification code</button>
-              <input aria-label="Email verification code" placeholder="Verification code" value={code} onChange={e => setCode(e.target.value)} />
-            </div>}
-            {!isRegister && <button type="button" onClick={() => { setReset(!reset); setCode(""); setNotice(""); }}>{reset ? "Back to sign in" : "Forgot password?"}</button>}
-            {notice && <p role="status">{notice}</p>}
             <label htmlFor="auth-password" className="block font-mono-micro text-mono-micro text-on-surface-variant uppercase mb-1">
               {reset ? "New password" : "Password"}
             </label>
             <input
               id="auth-password"
               type="password"
+              autoComplete={reset || isRegister ? "new-password" : "current-password"}
               required
               minLength={isRegister || reset ? 12 : undefined}
               value={password}
@@ -177,6 +186,11 @@ export default function AuthModal({ isOpen, onClose }) {
             />
           </div>
 
+          {!isRegister && <button type="button" disabled={sending || loading}
+            className="block text-sm font-semibold text-secondary underline underline-offset-4"
+            onClick={() => { setReset(!reset); setCode(""); setPassword(""); setError(""); setNotice(""); }}>
+            {reset ? "Back to sign in" : "Forgot password?"}
+          </button>}
           {isRegister && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
@@ -235,10 +249,10 @@ export default function AuthModal({ isOpen, onClose }) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || sending}
             className="w-full py-2.5 rounded-lg bg-primary-container text-on-primary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-primary flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
           >
-            <span>{loading ? 'Processing...' : reset ? 'Reset password' : isRegister ? 'Create Profile & Sign In' : 'Sign In to Cockpit'}</span>
+            <span>{loading ? 'Processing...' : reset ? 'Reset password' : isRegister ? 'Create Profile & Sign In' : 'Sign in'}</span>
             <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </button>
         </form>
@@ -257,12 +271,12 @@ export default function AuthModal({ isOpen, onClose }) {
                 }}
                 className="text-secondary font-bold hover:underline ml-1"
               >
-                Sign in with credentials
+                Sign in
               </button>
             </p>
           ) : (
             <p>
-              New student at campus?{' '}
+              New to Campus Radar?{' '}
               <button
                 type="button"
                 onClick={() => {
@@ -272,7 +286,7 @@ export default function AuthModal({ isOpen, onClose }) {
                 }}
                 className="text-secondary font-bold hover:underline ml-1"
               >
-                Create new pilot profile
+                Create an account
               </button>
             </p>
           )}
