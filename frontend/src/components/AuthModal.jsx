@@ -38,6 +38,20 @@ export default function AuthModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
+  function switchForm(mode) {
+    setIsRegister(mode === 'register');
+    setReset(mode === 'reset');
+    setEmail('');
+    setPassword('');
+    setCode('');
+    setName('');
+    setDomain('');
+    setSkills('');
+    setLocation('');
+    setError('');
+    setNotice('');
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -46,9 +60,7 @@ export default function AuthModal({ isOpen, onClose }) {
     try {
       if (reset) {
         await api.resetPassword({email, password, verification_code: code});
-        setReset(false);
-        setPassword("");
-        setCode("");
+        switchForm("login");
         setNotice("Password reset complete. Sign in with your new password.");
         return;
       }
@@ -117,7 +129,7 @@ export default function AuthModal({ isOpen, onClose }) {
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 text-body-sm">
+        <form autoComplete="off" onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 text-body-sm">
           {!reset && <div className="space-y-3">
             <a href="/api/auth/google/start" className="flex min-h-11 items-center justify-center rounded-lg border border-secondary bg-secondary text-white font-bold">Continue with Google</a>
             <p className="text-center text-xs text-on-surface-variant">or use your email and password</p>
@@ -154,7 +166,7 @@ export default function AuthModal({ isOpen, onClose }) {
               type="email"
               required
               value={email}
-              autoComplete="email"
+              autoComplete="off"
               onChange={(e) => { setEmail(e.target.value); setCode(""); setNotice(""); }}
               placeholder="e.g. student@example.org"
               className="w-full px-3.5 py-2 rounded-lg bg-surface-container border border-hairline text-on-surface focus:outline-none focus:border-secondary"
@@ -188,7 +200,7 @@ export default function AuthModal({ isOpen, onClose }) {
             <input
               id="auth-password"
               type="password"
-              autoComplete={reset || isRegister ? "new-password" : "current-password"}
+              autoComplete={reset || isRegister ? "new-password" : "off"}
               required
               minLength={isRegister || reset ? 8 : undefined}
               value={password}
@@ -200,7 +212,7 @@ export default function AuthModal({ isOpen, onClose }) {
 
           {!isRegister && <button type="button" disabled={sending || loading}
             className="block text-sm font-semibold text-secondary underline underline-offset-4"
-            onClick={() => { setReset(!reset); setCode(""); setPassword(""); setError(""); setNotice(""); }}>
+            onClick={() => switchForm(reset ? "login" : "reset")}>
             {reset ? "Back to sign in" : "Forgot password?"}
           </button>}
           {isRegister && (
@@ -279,11 +291,8 @@ export default function AuthModal({ isOpen, onClose }) {
               Already registered?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setReset(false); setCode(""); setNotice("");
-                  setIsRegister(false);
-                  setError('');
-                }}
+                disabled={sending || loading}
+                onClick={() => switchForm("login")}
                 className="text-secondary font-bold hover:underline ml-1"
               >
                 Sign in
@@ -294,11 +303,8 @@ export default function AuthModal({ isOpen, onClose }) {
               New to Campus Radar?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setReset(false); setCode(""); setNotice("");
-                  setIsRegister(true);
-                  setError('');
-                }}
+                disabled={sending || loading}
+                onClick={() => switchForm("register")}
                 className="text-secondary font-bold hover:underline ml-1"
               >
                 Create an account

@@ -815,10 +815,10 @@ export default function App() {
       )}
 
       {/* Auth Modal */}
-      <AuthModal
+      {authModalOpen && <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-      />
+      />}
 
       {/* Profile Modal */}
       <ProfileModal
