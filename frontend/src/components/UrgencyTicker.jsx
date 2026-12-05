@@ -11,11 +11,18 @@ function formatRelativeTime(isoString) {
 }
 
 export default function UrgencyTicker({
-  isAdmin = false,
+  canSync = false,
   opportunities = [],
   onSelectOpportunity,
   onSyncCompleted,
 }) {
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(seconds => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState('Idle');
   const [lastSyncTime, setLastSyncTime] = useState('24h Auto');
@@ -49,13 +56,19 @@ export default function UrgencyTicker({
     setSyncing(true);
     setSyncStatus('Scraping...');
     try {
-      await api.triggerScrape();
+      const result = await api.triggerScrape();
+      if (result.status === "in_progress") {
+        setSyncStatus("Sync already running");
+        setCooldown(10);
+        return;
+      }
+      setCooldown(result.cooldown_seconds ?? 300);
       setSyncStatus('Updated');
       setLastSyncTime('Just now');
       if (onSyncCompleted) onSyncCompleted();
     } catch (err) {
-      console.error('Scrape failed:', err);
-      setSyncStatus(err.status === 401 ? 'Sign in req' : 'Sync error');
+      if (err.status === 429) setCooldown(err.retryAfter || 300);
+      setSyncStatus(err.status === 401 ? 'Sign in req' : err.status === 429 ? 'Cooling down' : 'Sync error');
     } finally {
       setTimeout(() => {
         setSyncing(false);
@@ -152,10 +165,10 @@ export default function UrgencyTicker({
             </span>
           </div>
 
-          {isAdmin && (<button
+          {canSync && (<button
             type="button"
             onClick={handleInstantSync}
-            disabled={syncing}
+            disabled={syncing || cooldown > 0}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary border border-hairline transition-all text-mono-micro font-mono-micro uppercase text-xs whitespace-nowrap flex-shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             title="Refresh public web sources"
           >
@@ -166,7 +179,7 @@ export default function UrgencyTicker({
             >
               sync
             </span>
-            <span>{syncing ? 'Ingesting...' : 'Refresh web sources'}</span>
+            <span>{syncing ? 'Ingesting...' : cooldown ? `Sync in ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, '0')}` : 'Refresh web sources'}</span>
           </button>)}
         </div>
       </div>

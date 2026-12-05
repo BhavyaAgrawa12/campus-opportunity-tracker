@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-import time
+from datetime import datetime, timedelta, timezone
+from math import ceil
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.models.admin_action import AdminAction
-from app.api.deps import CurrentAdmin, DbDep
+from app.models.rate_limit import AuthRateLimit
+from app.api.deps import CurrentAdmin, CurrentUser, DbDep
 from app.core.scheduler import scraper_scheduler
 from app.models.enums import SourceStatus, SourceType
 from app.models.source import ScrapingLog, Source
@@ -17,7 +21,7 @@ from pipeline.runner import ADAPTER_REGISTRY, run_adapter_pipeline, run_all_scra
 router = APIRouter()
 
 _MANUAL_REFRESH_COOLDOWN_SECONDS = 300
-_last_manual_refresh_at: float | None = None
+_MANUAL_REFRESH_KEY = "web-scraper:manual-refresh"
 
 
 @router.get("/controls")
@@ -36,32 +40,34 @@ def get_scraper_status() -> dict:
 
 
 @router.post("/refresh")
-async def refresh_all_scrapers(current_admin: CurrentAdmin, db: DbDep) -> dict:
-    """Trigger an immediate scraping execution across all adapters (admin-only with cooldown)."""
-    global _last_manual_refresh_at
-
+async def refresh_all_scrapers(current_user: CurrentUser, db: DbDep) -> dict:
     if scraper_scheduler.is_running:
-        return {
-            "status": "in_progress",
-            "message": "A scraping cycle is already currently running.",
-            "data": scraper_scheduler.get_status(),
-        }
+        return {"status": "in_progress", "message": "A web sync is already running."}
 
-    now = time.monotonic()
-    if _last_manual_refresh_at is not None:
-        elapsed = now - _last_manual_refresh_at
-        if elapsed < _MANUAL_REFRESH_COOLDOWN_SECONDS:
-            remaining = max(1, int(_MANUAL_REFRESH_COOLDOWN_SECONDS - elapsed))
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Manual scraper refresh is on cooldown. Please wait {remaining}s before retrying.",
-                headers={"Retry-After": str(remaining)},
-            )
+    now = datetime.now(timezone.utc)
+    lease = now + timedelta(minutes=30)
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    claim = insert(AuthRateLimit).values(key=_MANUAL_REFRESH_KEY, count=1, window_expires_at=lease)
+    accepted = db.scalar(claim.on_conflict_do_update(
+        index_elements=[AuthRateLimit.key],
+        set_={"window_expires_at": lease},
+        where=AuthRateLimit.window_expires_at <= now,
+    ).returning(AuthRateLimit.key))
+    if not accepted:
+        expires = db.scalar(select(AuthRateLimit.window_expires_at).where(AuthRateLimit.key == _MANUAL_REFRESH_KEY))
+        seconds = max(1, ceil((expires.replace(tzinfo=expires.tzinfo or timezone.utc) - now).total_seconds()))
+        raise HTTPException(429, "Web sync is running or cooling down. Please try again shortly.",
+                            headers={"Retry-After": str(min(seconds, _MANUAL_REFRESH_COOLDOWN_SECONDS))})
 
-    db.add(AdminAction(actor_id=current_admin.id, action='scrape.request', target='all'))
+    db.add(AdminAction(actor_id=current_user.id, action="scrape.request", target="all"))
     db.commit()
-    _last_manual_refresh_at = now
-    results = await scraper_scheduler.execute_scrape()
+    try:
+        results = await scraper_scheduler.execute_scrape()
+    finally:
+        db.execute(update(AuthRateLimit).where(
+            AuthRateLimit.key == _MANUAL_REFRESH_KEY, AuthRateLimit.window_expires_at == lease,
+        ).values(window_expires_at=datetime.now(timezone.utc) + timedelta(seconds=_MANUAL_REFRESH_COOLDOWN_SECONDS)))
+        db.commit()
     total_found = sum(r.get("records_found", 0) for r in results)
     total_added = sum(r.get("records_added", 0) for r in results)
     total_duplicates = sum(r.get("duplicates", 0) for r in results)
@@ -69,7 +75,7 @@ async def refresh_all_scrapers(current_admin: CurrentAdmin, db: DbDep) -> dict:
     return {
         "status": "success",
         "message": f"Sync complete! Found {total_found} opportunities ({total_added} newly added, {total_duplicates} duplicates).",
-        "summary": results,
+        "cooldown_seconds": _MANUAL_REFRESH_COOLDOWN_SECONDS,
         "scheduler": scraper_scheduler.get_status(),
     }
 

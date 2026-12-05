@@ -134,10 +134,9 @@ def test_security_headers_present(client):
     assert "Content-Security-Policy" in resp.headers
 
 
-def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch):
+def test_scraper_logs_are_admin_only_and_user_refresh_shares_cooldown(client, monkeypatch):
     from unittest.mock import AsyncMock
     from sqlalchemy import select
-    from app.api.routes import scrapers as scrapers_route
     from app.core.database import get_db
     from app.core.scheduler import scraper_scheduler
     from app.main import app
@@ -156,7 +155,6 @@ def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch
     r_student, student_email = _register_user(client)
     student_headers = {"Authorization": f"Bearer {r_student.cookies['cot_session']}"}
     assert client.get("/api/scrapers/logs", headers=student_headers).status_code == 403
-    assert client.post("/api/scrapers/refresh", headers=student_headers).status_code == 403
 
     # Promote a second user to admin
     r_admin, admin_email = _register_user(client)
@@ -176,10 +174,9 @@ def test_scraper_logs_and_refresh_require_admin_and_cooldown(client, monkeypatch
     assert client.get("/api/scrapers/logs", headers=admin_headers).status_code == 200
 
     # Reset cooldown & mock execute_scrape
-    monkeypatch.setattr(scrapers_route, "_last_manual_refresh_at", None)
     monkeypatch.setattr(scraper_scheduler, "execute_scrape", AsyncMock(return_value=[]))
 
-    first = client.post("/api/scrapers/refresh", headers=admin_headers)
+    first = client.post("/api/scrapers/refresh", headers=student_headers)
     assert first.status_code == 200
 
     # Immediate repeat hits cooldown (429)

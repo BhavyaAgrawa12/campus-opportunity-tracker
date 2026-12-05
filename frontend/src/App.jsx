@@ -534,7 +534,7 @@ export default function App() {
       <div className="lg:pl-64 pt-16 flex-1 flex flex-col w-full max-w-full min-w-0 overflow-x-hidden">
         {/* T-Minus Urgency Feed Ticker */}
         <UrgencyTicker
-          isAdmin={user?.role === "admin"}
+          canSync={Boolean(user)}
           opportunities={opportunities}
           onSelectOpportunity={setSelectedOpportunity}
           onSyncCompleted={handleSyncCompleted}

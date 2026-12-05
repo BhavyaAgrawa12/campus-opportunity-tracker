@@ -56,6 +56,7 @@ async function request(endpoint, options = {}) {
     }
     const err = new Error(errorDetail);
     err.status = response.status;
+    err.retryAfter = Number(response.headers.get("Retry-After"));
     throw err;
   }
 
@@ -168,8 +169,8 @@ export const api = {
 
   // 24-hr Scraper & Sync (both names supported)
   getScraperStatus: () => request('/scrapers/status'),
-  triggerScrape: () => scraperControl('refresh', 'POST'),
-  triggerScraperSync: () => scraperControl('refresh', 'POST'),
+  triggerScrape: () => request('/scrapers/refresh', { method: 'POST' }),
+  triggerScraperSync: () => request('/scrapers/refresh', { method: 'POST' }),
   getScraperLogs: () => scraperControl('logs', 'GET'),
   getSources: () => request('/scrapers'),
   toggleScraperSource: (sourceName) =>

@@ -200,7 +200,6 @@ def test_scrapers_status_api(client):
 
 def test_scrapers_refresh_api(client, monkeypatch):
     from sqlalchemy import select
-    from app.api.routes import scrapers as scrapers_route
     from app.core.database import get_db
     from app.main import app
     from app.models.enums import UserRole
@@ -222,22 +221,6 @@ def test_scrapers_refresh_api(client, monkeypatch):
     )
     token = reg_resp.cookies["cot_session"]
     headers = {"Authorization": f"Bearer {token}"}
-    assert client.post("/api/scrapers/refresh", headers=headers).status_code == 403
-
-    # Promote to admin and reset cooldown
-    db_gen = app.dependency_overrides[get_db]()
-    db = next(db_gen)
-    try:
-        u = db.scalar(select(User).where(User.email == "sync.user@poornima.edu.in"))
-        u.role = UserRole.admin
-        db.commit()
-    finally:
-        try:
-            next(db_gen)
-        except StopIteration:
-            pass
-    monkeypatch.setattr(scrapers_route, "_last_manual_refresh_at", None)
-
     with patch("app.core.scheduler.scraper_scheduler.execute_scrape") as mock_exec:
         mock_exec.return_value = [
             {"source": "unstop", "records_found": 10, "records_added": 2, "duplicates": 8, "errors": 0}
