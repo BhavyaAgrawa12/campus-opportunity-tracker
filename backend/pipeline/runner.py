@@ -91,17 +91,20 @@ def ingest_drafts(drafts: list[OpportunityDraft], db) -> tuple[int, int, int]:
         clean_app_url = normalize_url(draft.application_url)
         clean_src_url = normalize_url(draft.source_url or draft.application_url)
 
-        # Multi-attribute Deduplication (FR-5.3)
-        # Check by canonical URL match OR exact (title, organization)
-        existing = db.scalar(
-            select(Opportunity).where(
-                (Opportunity.application_url == clean_app_url)
-                | (Opportunity.application_url == draft.application_url)
-                | ((Opportunity.title == draft.title) & (Opportunity.organization == draft.organization))
-            )
-        )
+        same_listing = (Opportunity.title == draft.title) & (Opportunity.organization == draft.organization)
+        if draft.source == "college_email":
+            # Nomination messages often share one placement URL (or have no link).
+            # Separate circulars by subject within the mailbox source.
+            same_listing = (Opportunity.source == draft.source) & (Opportunity.title == draft.title)
+        else:
+            same_listing = (Opportunity.application_url == clean_app_url) | (Opportunity.application_url == draft.application_url) | same_listing
+        existing = db.scalar(select(Opportunity).where(same_listing))
 
         if existing:
+            if (draft.source == "college_email" and draft.category.value == "nomination"
+                    and existing.status != OpportunityStatus.removed):
+                existing.category = draft.category
+                existing.posted_at = draft.posted_at
             duplicates += 1
             continue
         else:

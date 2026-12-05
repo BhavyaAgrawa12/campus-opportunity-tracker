@@ -22,30 +22,27 @@ def _headers(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_email_api_demo_sync(client):
-    # Unauthenticated rejected
-    assert client.post("/api/email/sync-demo").status_code == 401
+def test_nomination_import_keeps_distinct_subjects_with_shared_url(client):
+    from contextlib import contextmanager
+    from sqlalchemy import select
+    from app.api.deps import get_db
+    from app.main import app
+    from app.models.opportunity import Opportunity
+    from app.services.email_service import ingest_raw_emails, sync_sample_placement_mailbox, hide_legacy_demo_listings
 
-    token = _register(client)
-    headers = _headers(token)
-
-    res = client.post("/api/email/sync-demo", headers=headers)
-    assert res.status_code == 403
-    from test_admin_scrapers import _register as register_admin
-    headers = _headers(register_admin(client, role="admin"))
-    res = client.post("/api/email/sync-demo", headers=headers)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["status"] == "success"
-    assert "data" in data
-    assert data["data"]["records_found"] == 3
-    assert data["data"]["records_added"] >= 1
-
-    # Second sync should deduplicate
-    res2 = client.post("/api/email/sync-demo", headers=headers)
-    assert res2.status_code == 200
-    data2 = res2.json()
-    assert data2["data"]["duplicates"] >= 3
+    subjects = ["Nomination Form - Bosch", "Nomination Form - BOT Consulting"]
+    messages = [f"Subject: {subject}\n\nPlease see the placement instructions." for subject in subjects]
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        sync_sample_placement_mailbox(db)
+        hide_legacy_demo_listings(db)
+        assert not db.scalars(select(Opportunity).where(Opportunity.status != "removed")).all()
+        first = ingest_raw_emails(messages, db, nominations=True)
+        assert first["records_added"] == 2
+        second = ingest_raw_emails(messages, db, nominations=True)
+        assert second["duplicates"] == 2
+        active = db.scalars(select(Opportunity).where(Opportunity.status == "active")).all()
+        assert {item.title for item in active} == set(subjects)
+        assert all(item.category.value == "nomination" for item in active)
 
 
 def test_email_api_ingest_raw(client):

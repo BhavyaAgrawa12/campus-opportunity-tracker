@@ -14,7 +14,6 @@ from app.models.source import ScrapingLog, Source
 from app.services.email_service import (
     fetch_emails_from_imap,
     ingest_raw_emails,
-    sync_sample_placement_mailbox,
     validate_imap_target,
 )
 from scrapers.email_parser import EmailOpportunityParser
@@ -211,22 +210,11 @@ def sync_email_account(
         db=db,
         source_name="Placement mailbox",
         default_sender="Placement Cell",
-        tag_filter=account.mailbox_folder or "Nomination",
+        nominations=True,
     )
     return {
         "status": "success",
         "message": f"Last 7 days: {results['records_found']} matching emails, {results['records_added']} new listings, {results['duplicates']} duplicates.",
-        "data": results,
-    }
-
-
-@router.post("/sync-demo")
-def sync_demo_placement_emails(db: DbDep, current_user: CurrentAdmin) -> dict:
-    """Ingest sample Poornima placement drive, hackathon, and GSoC announcement emails into the live catalog."""
-    results = sync_sample_placement_mailbox(db)
-    return {
-        "status": "success",
-        "message": f"Campus placement sample emails ingested: {results['records_added']} new, {results['duplicates']} duplicates.",
         "data": results,
     }
 

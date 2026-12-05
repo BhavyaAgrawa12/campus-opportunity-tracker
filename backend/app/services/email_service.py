@@ -10,11 +10,12 @@ import ssl
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.crypto import decrypt_secret
+from app.models.opportunity import Opportunity
 from app.models.email import EmailAccount, SenderAllowlist
-from app.models.enums import OpportunityStatus, SourceStatus, SourceType
+from app.models.enums import OpportunityCategory, OpportunityStatus, SourceStatus, SourceType
 from app.models.source import ScrapingLog, Source
 from pipeline.runner import ingest_drafts
 from scrapers.email_parser import EmailOpportunityParser
@@ -234,6 +235,7 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
 
         allowlist = [s.sender_email.strip() for s in (account.sender_allowlist or []) if s.active]
         email_ids = []
+        label_ids = set()
         cutoff = datetime.now(timezone.utc).date() - timedelta(days=7)
         month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[cutoff.month - 1]
         since = f"{cutoff.day}-{month}-{cutoff.year}"
@@ -243,25 +245,15 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
             try:
                 typ, data = client.search(None, 'SINCE', since, f'X-GM-RAW "label:{tag}"')
                 if typ == "OK" and data[0]:
-                    email_ids = data[0].split()
+                    label_ids = set(data[0].split())
+                    email_ids.extend(label_ids)
             except Exception as e:
                 logger.debug(f"X-GM-RAW label search not supported: {e}")
 
             # Fallback to subject / text query for the tag
-            if not email_ids:
-                for q in [
-                    f'(HEADER Subject "{tag}")',
-                    f'(SUBJECT "{tag}")',
-                    f'(OR (HEADER Subject "{tag}") (TEXT "{tag}"))',
-                ]:
-                    try:
-                        typ, data = client.search(None, "SINCE", since, q)
-                        if typ == "OK" and data[0]:
-                            email_ids = data[0].split()
-                            if email_ids:
-                                break
-                    except Exception:
-                        continue
+            typ, data = client.search(None, "SINCE", since, "SUBJECT", f'"{tag}"')
+            if typ == "OK" and data[0]:
+                email_ids.extend(data[0].split())
 
             # If sender allowlist is configured, intersect with allowlist senders
             if allowlist and email_ids:
@@ -301,7 +293,7 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
                     raw_str = str(raw_bytes)
 
                 # Strict validation: if fetched from INBOX or All Mail, ensure it carries the Nomination tag
-                if selected_folder in ("INBOX", "[Gmail]/All Mail") and not is_email_tagged_with(raw_str, tag):
+                if selected_folder in ("INBOX", "[Gmail]/All Mail") and eid not in label_ids and not is_email_tagged_with(raw_str, tag):
                     logger.info(f"Skipping email {eid} as it does not carry the '{tag}' tag")
                     continue
 
@@ -326,6 +318,7 @@ def ingest_raw_emails(
     source_name: str = "college_email",
     default_sender: str = "Placement Cell",
     tag_filter: str | None = None,
+    nominations: bool = False,
 ) -> dict:
     """Parse raw RFC822 messages into OpportunityDrafts and ingest them with deduplication."""
     if tag_filter:
@@ -363,6 +356,8 @@ def ingest_raw_emails(
         try:
             draft = EmailOpportunityParser.parse_raw_email(raw, default_sender=default_sender)
             if draft:
+                if nominations:
+                    draft.category = OpportunityCategory.nomination
                 drafts.append(draft)
             else:
                 parse_errors += 1
@@ -404,3 +399,14 @@ def sync_sample_placement_mailbox(db) -> dict:
         source_name="college_email",
         default_sender="Poornima Placement Cell",
     )
+
+def hide_legacy_demo_listings(db):
+    for sample in SAMPLE_CAMPUS_EMAILS:
+        draft = EmailOpportunityParser.parse_raw_email(sample)
+        if draft:
+            db.execute(update(Opportunity).where(
+                Opportunity.source == "college_email",
+                Opportunity.title == draft.title,
+                Opportunity.status != OpportunityStatus.removed,
+            ).values(status=OpportunityStatus.removed))
+    db.commit()

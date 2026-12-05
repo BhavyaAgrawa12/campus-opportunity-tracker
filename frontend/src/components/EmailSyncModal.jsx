@@ -9,7 +9,6 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [requiresAuth, setRequiresAuth] = useState(false);
-  const [syncingDemo, setSyncingDemo] = useState(false);
   const [syncingAccountId, setSyncingAccountId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [submittingAccount, setSubmittingAccount] = useState(false);
@@ -58,30 +57,6 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
       }
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDemoSync = async () => {
-    setSyncingDemo(true);
-    setMessage(null);
-    setError(null);
-    try {
-      const res = await api.syncDemoEmail();
-      const added = res?.data?.records_added ?? res?.ingested ?? 0;
-      const dups = res?.data?.duplicates ?? 0;
-      setMessage(
-        res?.message ||
-          `Simulation Ingested: ${added} new (${dups} duplicates) opportunities parsed strictly from Poornima [Nomination] tagged emails.`
-      );
-      if (onSyncComplete) onSyncComplete();
-    } catch (err) {
-      if (err.status === 401) {
-        setError('Please sign in first to ingest placement mailbox emails.');
-      } else {
-        setError(err.message || 'Failed to simulate email ingest');
-      }
-    } finally {
-      setSyncingDemo(false);
     }
   };
 
@@ -211,33 +186,6 @@ export default function EmailSyncModal({ isOpen, onClose, onSyncComplete }) {
               Only emails tagged with &ldquo;Nomination&rdquo; in subject, labels, or body are extracted. All credentials stored with Fernet AES-256 encryption.
             </p>
           </div>
-        </div>
-
-        {/* Simulation / Demo Ingest Button */}
-        <div className="mt-4 p-4 rounded-xl bg-surface-container-high/40 border border-secondary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-          <div className="min-w-0 flex-1">
-            <span className="font-mono-micro text-mono-micro text-secondary font-bold uppercase tracking-wider block">
-              POORNIMA PLACEMENT CELL SIMULATOR
-            </span>
-            <p className="text-body-sm text-on-surface font-medium mt-0.5 wrap-anywhere">
-              Import sample circulars for a demo. For recent college emails, use Sync on your connected mailbox below.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleDemoSync}
-            disabled={syncingDemo}
-            className="px-4 py-2 rounded-lg bg-secondary-container text-on-secondary font-bold text-body-sm hover:brightness-110 active:scale-95 transition shadow-glow-secondary flex items-center justify-center gap-1.5 flex-shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
-          >
-            <span
-              className={`material-symbols-outlined text-[16px] ${
-                syncingDemo ? 'animate-spin' : ''
-              }`}
-            >
-              sync
-            </span>
-            <span>{syncingDemo ? 'Ingesting...' : 'Ingest Nomination Emails'}</span>
-          </button>
         </div>
 
         {/* Accounts List */}

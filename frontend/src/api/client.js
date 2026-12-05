@@ -187,8 +187,6 @@ export const api = {
     request(`/email/accounts/${id}`, { method: 'DELETE' }),
   syncEmailAccount: (id) =>
     request(`/email/accounts/${id}/sync`, { method: 'POST' }),
-  syncDemoEmail: () => request('/email/sync-demo', { method: 'POST' }),
-  syncDemoEmails: () => request('/email/sync-demo', { method: 'POST' }),
   ingestRawEmail: (payload) =>
     request('/email/ingest-raw', {
       method: 'POST',

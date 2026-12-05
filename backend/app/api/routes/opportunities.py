@@ -295,7 +295,7 @@ def get_opportunity(opportunity_id: UUID, db: DbDep, user: OptionalUser, respons
         .where(Opportunity.id == opportunity_id)
     )
     response.headers["Cache-Control"] = "private, no-store"
-    if opp is None or (opp.source == "college_email" and not can_view_college_mail(user)):
+    if opp is None or opp.status == OpportunityStatus.removed or (opp.source == "college_email" and not can_view_college_mail(user)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
     return opp
 
