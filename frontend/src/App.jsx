@@ -781,6 +781,11 @@ export default function App() {
           {activeTab === 'scrapers' && (
             <CrawlerTopologyView isAdmin={user?.role === "admin"} onSyncCompleted={handleSyncCompleted} />
           )}
+          <footer className="border-t border-hairline py-5">
+            <nav aria-label="Site information" className="flex flex-wrap gap-5 text-sm text-secondary underline">
+              <a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/help">Help &amp; support</a>
+            </nav>
+          </footer>
         </main>
       </div>
 

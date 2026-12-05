@@ -255,6 +255,9 @@ export default function AuthModal({ isOpen, onClose }) {
             <span>{loading ? 'Processing...' : reset ? 'Reset password' : isRegister ? 'Create Profile & Sign In' : 'Sign in'}</span>
             <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </button>
+          <nav aria-label="Account information" className="flex justify-center gap-4 text-xs text-secondary underline">
+            <a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/help">Help</a>
+          </nav>
         </form>
 
         {/* Footer Toggle */}
