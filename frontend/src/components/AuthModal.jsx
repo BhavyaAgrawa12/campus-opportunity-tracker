@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthModal({ isOpen, onClose }) {
+  const backdropPress = useRef(false);
   const { login, register } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
   const [reset, setReset] = useState(false);
@@ -78,7 +79,11 @@ export default function AuthModal({ isOpen, onClose }) {
 
   return (
     <div
-      onClick={onClose}
+      onPointerDownCapture={event => { backdropPress.current = event.target === event.currentTarget; }}
+      onClick={event => {
+        if (backdropPress.current && event.target === event.currentTarget) onClose();
+        backdropPress.current = false;
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
     >
       <div
@@ -153,7 +158,7 @@ export default function AuthModal({ isOpen, onClose }) {
             <section className="rounded-xl border border-hairline bg-surface p-3 space-y-2">
               <label htmlFor="auth-code" className="block font-semibold">Email verification code</label>
               <div className="flex flex-wrap gap-2">
-                <input id="auth-code" autoComplete="one-time-code" placeholder="Enter code" value={code}
+                <input required id="auth-code" autoComplete="one-time-code" placeholder="Enter code" value={code}
                   onChange={e => setCode(e.target.value)}
                   className="min-w-0 flex-[1_1_9rem] rounded-lg border border-hairline bg-surface-container-lowest px-3 py-2 font-mono focus:outline-secondary" />
                 <button type="button" disabled={loading || sending} onClick={async e => {

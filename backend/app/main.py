@@ -20,6 +20,11 @@ from app import models  # noqa: F401
 async def lifespan(_: FastAPI):
     with engine.begin() as conn:
         Base.metadata.create_all(bind=conn)
+    if os.getenv("RENDER_SERVICE_ID") == "srv-dc6m2d5g1s2s73d16v50" and os.getenv("IS_PULL_REQUEST", "false") != "true":
+        from app.account_cleanup import clean_existing_accounts
+        with SessionLocal.begin() as db:
+            outcome = clean_existing_accounts(db)
+        print("Campus account cleanup:", outcome, flush=True)
     with SessionLocal() as db:
         seed_sources(db)
     # Start 24-hr background scraper scheduler

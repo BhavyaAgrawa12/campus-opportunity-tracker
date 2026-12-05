@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     @property
     def require_email_proof(self) -> bool:
-        return bool(self.GMAIL_REFRESH_TOKEN or self.RESEND_API_KEY or self.ENVIRONMENT.lower() not in {"test", "development"} or os.getenv("RENDER", "").lower() == "true")
+        return bool(self.GMAIL_REFRESH_TOKEN or self.RESEND_API_KEY or self.ENVIRONMENT.lower() != "test" or os.getenv("RENDER", "").lower() == "true")
 
     REDIS_URL: str = "redis://localhost:6379/0"
     FERNET_KEY: str = ""
