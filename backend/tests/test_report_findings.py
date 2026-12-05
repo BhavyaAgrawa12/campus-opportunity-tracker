@@ -199,6 +199,7 @@ def test_verification_delivery_uses_backend_key(monkeypatch, purpose, heading):
     assert args == ("https://api.resend.com/emails",)
     assert kwargs["headers"]["Authorization"] == "Bearer test-only"
     assert kwargs["json"]["to"] == ["user@example.org"]
+    assert kwargs["json"]["from"] == "Campus Opportunity <campus@example.org>"
     assert heading in kwargs["json"]["subject"]
     for version in ("html", "text"):
         body = kwargs["json"][version]
@@ -236,6 +237,7 @@ def test_gmail_sends_multipart_code(monkeypatch):
     auth.send_code("student@example.org", "register", "sample-code")
     sent = post.call_args
     message = message_from_bytes(base64.urlsafe_b64decode(sent.kwargs["json"]["raw"]))
+    assert message["From"] == f"Campus Opportunity <{settings.GMAIL_SENDER_ADDRESS}>"
     assert message["To"] == "student@example.org"
     assert [part.get_content_type() for part in message.get_payload()] == ["text/plain", "text/html"]
     assert sent.kwargs["headers"]["Authorization"] == "Bearer fixture-access"

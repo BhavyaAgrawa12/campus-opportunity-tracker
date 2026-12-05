@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
 import base64
 from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
 import httpx
 from app.models.email_proof import EmailProof
 from html import escape
@@ -163,6 +164,7 @@ class PasswordReset(BaseModel):
 def send_code(email: str, purpose: str, code: str):
     if not settings.GMAIL_REFRESH_TOKEN and not (settings.RESEND_API_KEY and settings.EMAIL_FROM):
         raise HTTPException(503, "Account email delivery is unavailable")
+    sender_name = "Campus Opportunity"
     registration = purpose == "register"
     heading = "Verify your email" if registration else "Reset your password"
     action = "finish creating your account" if registration else "reset your password"
@@ -185,7 +187,7 @@ def send_code(email: str, purpose: str, code: str):
             result = httpx.post(
                 "https://api.resend.com/emails",
                 headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
-                json={"from": settings.EMAIL_FROM, "to": [email],
+                json={"from": formataddr((sender_name, parseaddr(settings.EMAIL_FROM)[1])), "to": [email],
                       "subject": subject, "text": text, "html": html},
                 timeout=10,
             )
@@ -203,6 +205,7 @@ def send_code(email: str, purpose: str, code: str):
             }, timeout=10)
             token.raise_for_status()
             message = EmailMessage()
+            message["From"] = formataddr((sender_name, settings.GMAIL_SENDER_ADDRESS))
             message["To"] = email
             message["Subject"] = subject
             message.set_content(text)
