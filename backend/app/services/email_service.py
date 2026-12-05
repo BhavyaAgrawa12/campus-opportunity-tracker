@@ -234,7 +234,7 @@ def fetch_emails_from_imap(account: EmailAccount, limit: int = 20) -> list[str]:
 
         allowlist = [s.sender_email.strip() for s in (account.sender_allowlist or []) if s.active]
         email_ids = []
-        cutoff = datetime.now(timezone.utc).date() - timedelta(days=30)
+        cutoff = datetime.now(timezone.utc).date() - timedelta(days=7)
         month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[cutoff.month - 1]
         since = f"{cutoff.day}-{month}-{cutoff.year}"
 
