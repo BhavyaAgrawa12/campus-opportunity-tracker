@@ -18,7 +18,6 @@ import ProfileModal from './components/ProfileModal';
 import { api } from './api/client';
 import { useAuth } from './context/AuthContext';
 
-const mailboxEnabled = import.meta.env.VITE_MAILBOX_ENABLED !== 'false';
 
 import { resolveBookmarks } from './utils/bookmarks';
 
@@ -509,7 +508,7 @@ export default function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
         savedCount={savedItems.length}
         applicationsCount={applications.length}
-        onOpenEmailModal={mailboxEnabled && user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
+        onOpenEmailModal={user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
         onOpenAdminModal={() => setAdminModalOpen(true)}
         onOpenProfile={() => setProfileModalOpen(true)}
         onOpenSearch={() => setSearchModalOpen(true)}
@@ -526,7 +525,7 @@ export default function App() {
         savedCount={savedItems.length}
         applicationsCount={applications.length}
         onOpenAdmin={user?.role === "admin" ? () => setAdminModalOpen(true) : undefined}
-        onOpenEmailModal={mailboxEnabled && user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
+        onOpenEmailModal={user?.role === "admin" ? () => setEmailModalOpen(true) : undefined}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -587,6 +586,13 @@ export default function App() {
           {activeTab === 'radar' && (
             <div className="space-y-5 sm:space-y-6 w-full min-w-0">
               <header className="board-heading"><h1>Opportunity<br/><span>board.</span></h1><div className="board-mark" aria-hidden="true"><b>↗</b></div></header>
+              {user?.role === 'admin' && (
+                <button type="button" onClick={() => setEmailModalOpen(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-hairline bg-primary-container px-4 py-2 font-bold text-on-primary focus-visible:outline focus-visible:outline-2">
+                  <span className="material-symbols-outlined" aria-hidden="true">mail</span>
+                  Import from college mailbox
+                </button>
+              )}
               {/* Prime Match Bento Hero */}
               {primeMatchOpportunity && (
                 <PrimeMatchHero
