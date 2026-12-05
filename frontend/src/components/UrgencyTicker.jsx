@@ -82,9 +82,9 @@ export default function UrgencyTicker({
       aria-label="Upcoming deadlines ticker"
       className="w-full max-w-full bg-surface-container-lowest border-y border-hairline px-3 sm:px-4 lg:px-8 py-2 overflow-hidden"
     >
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 sm:gap-3 w-full min-w-0">
+      <div className="flex flex-col items-start justify-between gap-2.5 sm:gap-3 w-full min-w-0">
         {/* Left side: Live Countdown Ticker Chips */}
-        <div role="region" tabIndex={0} aria-label="Upcoming deadlines" className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto lg:flex-1 min-w-0 py-0.5">
+        <div role="region" tabIndex={0} aria-label="Upcoming deadlines" className="flex flex-wrap items-center gap-2 w-full min-w-0 py-0.5">
           <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container-high text-primary flex-shrink-0 border border-hairline text-xs">
             <span className="material-symbols-outlined text-[14px] animate-pulse">
               timer
@@ -95,7 +95,7 @@ export default function UrgencyTicker({
           </div>
 
           {urgentItems.length === 0 ? (
-            <div className="text-body-sm text-on-surface-variant font-mono-micro px-2 py-1 truncate min-w-0">
+            <div className="text-body-sm text-on-surface-variant font-mono-micro px-2 py-1 min-w-0">
               All deadlines stable. Monitoring feeds...
             </div>
           ) : (
@@ -146,7 +146,7 @@ export default function UrgencyTicker({
         </div>
 
         {/* Right side: Sync engine status & instant trigger button */}
-        <div className="flex items-center justify-between lg:justify-end gap-2.5 sm:gap-3.5 w-full lg:w-auto flex-shrink-0 pt-1.5 lg:pt-0 border-t border-hairline/40 lg:border-t-0">
+        <div className="flex items-center justify-between sm:justify-end flex-wrap gap-2.5 sm:gap-3.5 w-full flex-shrink-0 pt-1.5 lg:pt-0 border-t border-hairline/40 ">
           <div className="flex items-center gap-1.5 px-2 py-0.5 sm:py-1 rounded bg-surface-container-low border border-hairline text-xs min-w-0">
             <span className="relative flex h-2 w-2 flex-shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>

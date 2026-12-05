@@ -8,6 +8,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        hairline: '#a69d88',
+        'hairline-subtle': '#cec4b0',
         surface: '#f5efdf',
         'surface-dim': '#f5efdf',
         'surface-bright': '#eee3cc',

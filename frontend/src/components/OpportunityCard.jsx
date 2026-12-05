@@ -221,7 +221,7 @@ export default function OpportunityCard({
       {/* Footer: Pipeline Status Selector & Direct Action */}
       <div className="pt-3 border-t border-outline/40 flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
         {/* Quick Pipeline Status Dropdown */}
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 flex-none max-w-full">
           <span className="font-mono-micro text-mono-micro text-on-surface-variant uppercase hidden sm:inline flex-shrink-0">
             Status:
           </span>
@@ -235,9 +235,9 @@ export default function OpportunityCard({
               }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="text-[11px] sm:text-mono-micro font-mono-micro py-1.5 px-2 bg-surface-container-high border border-hairline rounded-md text-on-surface focus:outline-none focus:border-secondary cursor-pointer capitalize min-w-0 max-w-full"
+            className="text-[11px] sm:text-mono-micro font-mono-micro py-1.5 px-2 bg-surface-container-high border border-hairline rounded-md text-on-surface focus:outline-none focus:border-secondary cursor-pointer capitalize min-w-[12ch] max-w-full"
           >
-            <option value="" className="bg-surface-container text-on-surface-variant">
+            <option value="" disabled className="bg-surface-container text-on-surface-variant">
               Pipeline...
             </option>
             {STAGE_OPTIONS.map((st) => (

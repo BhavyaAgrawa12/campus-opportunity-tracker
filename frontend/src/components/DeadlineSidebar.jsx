@@ -27,10 +27,10 @@ export default function DeadlineSidebar({ opportunities = [], onSelectOpportunit
             <span className="material-symbols-outlined text-[16px]">timer</span>
           </div>
           <div className="min-w-0">
-            <h3 className="font-headline-md text-body-md font-bold text-on-surface truncate">
+            <h3 className="font-headline-md text-body-md font-bold text-on-surface break-words">
               Upcoming Deadlines
             </h3>
-            <p className="font-mono-micro text-mono-micro text-on-surface-variant truncate">
+            <p className="font-mono-micro text-mono-micro text-on-surface-variant break-words">
               Expiring opportunities radar
             </p>
           </div>
@@ -54,10 +54,10 @@ export default function DeadlineSidebar({ opportunities = [], onSelectOpportunit
               className="w-full text-left group p-2.5 rounded-lg border border-hairline hover:border-hairline/80 hover:bg-surface-container transition cursor-pointer flex items-center justify-between gap-2 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <div className="pr-1 min-w-0 flex-1">
-                <p className="text-body-sm font-semibold text-on-surface group-hover:text-primary transition truncate">
+                <p className="text-body-sm font-semibold text-on-surface group-hover:text-primary transition break-words">
                   {item.title}
                 </p>
-                <p className="font-mono-micro text-mono-micro text-on-surface-variant truncate mt-0.5">
+                <p className="font-mono-micro text-mono-micro text-on-surface-variant break-words mt-0.5">
                   {item.organization}
                 </p>
               </div>

@@ -69,14 +69,6 @@ html:has([role="dialog"][aria-modal="true"]) {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Hairline border helper */
-.border-hairline {
-  border: 1px solid #a69d88;
-}
-.border-hairline-subtle {
-  border: 1px solid #cec4b0;
-}
-
 /* Safe word wrapping for long unbroken URLs / tokens inside cards & modals */
 .wrap-anywhere {
   overflow-wrap: anywhere;
