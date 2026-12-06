@@ -81,7 +81,7 @@ function computeMatch(opp, user) {
 
 export default function App() {
   const { user, loading } = useAuth();
-  if (loading) return <main role="status" className="p-6">Checking your session…</main>;
+  if (loading) return <main role="status" className="p-6">Checking your sessionï¿½</main>;
   if (!user) return <AuthModal isOpen />;
   return <Dashboard key={user.id} />;
 }
@@ -96,6 +96,7 @@ function Dashboard() {
   const [authModalOpen, setAuthModalOpen] = useState(() => new URLSearchParams(window.location.search).get('signin') === 'retry' );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const closeEmailModal = useCallback(() => setEmailModalOpen(false), []);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
 
@@ -844,7 +845,7 @@ function Dashboard() {
       {/* Email Sync Modal */}
       <EmailSyncModal
         isOpen={emailModalOpen}
-        onClose={() => setEmailModalOpen(false)}
+        onClose={closeEmailModal}
         onSyncComplete={handleSyncCompleted}
       />
 
