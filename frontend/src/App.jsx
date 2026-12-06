@@ -80,8 +80,24 @@ function computeMatch(opp, user) {
 }
 
 export default function App() {
-  const { user, loading } = useAuth();
-  if (loading) return <main role="status" className="p-6">Checking your session�</main>;
+  const { user, loading, sessionError } = useAuth();
+  if (loading || sessionError) {
+    return (
+      <main className="grid min-h-dvh place-items-center px-6 text-center">
+        <div className="space-y-4">
+          <p role={sessionError ? 'alert' : 'status'} className="text-on-surface">
+            {sessionError ? 'Could not check your session. Try again.' : 'Checking your session...'}
+          </p>
+          {sessionError && (
+            <button type="button" onClick={() => window.location.reload()}
+              className="rounded-lg bg-primary-container px-5 py-3 font-semibold text-on-primary-container">
+              Try again
+            </button>
+          )}
+        </div>
+      </main>
+    );
+  }
   if (!user) return <AuthModal isOpen />;
   return <Dashboard key={user.id} />;
 }

@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState(false);
 
   useEffect(() => {
     async function loadUser() {
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
       } catch (err) {
         if (err.status !== 401) {
           console.error('Failed to load current user:', err);
+          setSessionError(true);
         }
         setCsrfToken(null);
         setUser(null);
@@ -56,7 +58,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, sessionError, login, register, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );

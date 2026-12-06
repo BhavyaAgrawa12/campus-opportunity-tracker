@@ -103,7 +103,7 @@ export const api = {
 
   logout: () => request('/auth/logout', { method: 'POST' }),
 
-  getMe: () => request('/auth/me'),
+  getMe: () => request('/auth/me', { signal: AbortSignal.timeout(20000) }),
   updateProfile: (payload) =>
     request('/auth/me', {
       method: 'PATCH',
