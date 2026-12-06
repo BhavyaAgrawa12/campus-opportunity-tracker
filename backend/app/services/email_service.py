@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import email
+from email import policy
 import imaplib
 import ipaddress
 import logging
@@ -121,7 +122,7 @@ def is_email_tagged_with(raw_email_str: str, tag: str = "Nomination") -> bool:
         return True
     tag_lower = tag.strip().lower()
     try:
-        msg = email.message_from_string(raw_email_str)
+        msg = email.message_from_string(raw_email_str, policy=policy.default)
         subject = (msg.get("Subject") or "").lower()
 
         # 1. Subject match (e.g. [Nomination], Nomination drive, etc.)

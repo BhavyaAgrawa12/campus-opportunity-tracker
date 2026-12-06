@@ -157,7 +157,18 @@ function Dashboard() {
         page_size: 100,
       };
       const res = await api.getOpportunities(params);
-      if (requestId === feedRequest.current) setOpportunities(res.items || []);
+      if (requestId === feedRequest.current) {
+        const subjects = new Set();
+        const listings = (res.items || []).filter(item => {
+          if (item.source !== 'college_email') return true;
+          const subject = item.title.normalize('NFKC').toLowerCase()
+            .replace(/[\u2010-\u2015]/g, '-').replace(/\s+/g, ' ').trim();
+          if (subjects.has(subject)) return false;
+          subjects.add(subject);
+          return true;
+        });
+        setOpportunities(listings);
+      }
     } catch (err) {
       if (requestId !== feedRequest.current) return;
       console.error('Failed to load opportunities:', err);
@@ -627,7 +638,10 @@ function Dashboard() {
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
                 selectedCategory={selectedCategory}
-                setSelectedCategory={setSelectedCategory}
+                setSelectedCategory={category => {
+                  setSelectedCategory(category);
+                  if (category === 'nomination') setStatusFilter('all');
+                }}
                 selectedDomain={selectedDomain}
                 setSelectedDomain={setSelectedDomain}
                 selectedLocation={selectedLocation}

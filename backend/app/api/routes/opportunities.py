@@ -2,7 +2,7 @@ from urllib.parse import quote, urlencode
 from fastapi.responses import RedirectResponse
 from typing import Annotated
 from pydantic import Field
-from datetime import date
+from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -215,6 +215,9 @@ def list_opportunities(
     elif status_filter == "all" and status_ is not None:
         stmt = stmt.where(Opportunity.status == status_)
 
+    if category == OpportunityCategory.nomination:
+        stmt = stmt.where(or_(Opportunity.source != "college_email",
+                              Opportunity.posted_at >= datetime.now(timezone.utc) - timedelta(days=7)))
     if category is not None:
         stmt = stmt.where(Opportunity.category == category)
     if source:
