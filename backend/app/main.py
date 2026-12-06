@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.database import Base, engine, SessionLocal
 from app.api.routes.scrapers import seed_sources
 from app.core.scheduler import scraper_scheduler
-from app.services.email_service import hide_legacy_demo_listings
+from app.services.email_service import hide_legacy_demo_listings, repair_encoded_nomination_titles
 from app import models  # noqa: F401
 
 
@@ -25,6 +25,7 @@ async def lifespan(_: FastAPI):
         seed_sources(db)
         if settings.ENVIRONMENT.lower() != "test":
             hide_legacy_demo_listings(db)
+            repair_encoded_nomination_titles(db)
     # Start 24-hr background scraper scheduler
     await scraper_scheduler.start()
     yield

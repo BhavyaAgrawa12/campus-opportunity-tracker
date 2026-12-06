@@ -411,3 +411,19 @@ def hide_legacy_demo_listings(db):
                 Opportunity.status != OpportunityStatus.removed,
             ).values(status=OpportunityStatus.removed))
     db.commit()
+
+
+def repair_encoded_nomination_titles(db):
+    listings = db.scalars(select(Opportunity).where(
+        Opportunity.source == "college_email",
+        Opportunity.title.contains("=?"),
+    ))
+    for listing in listings:
+        decoded = " ".join(
+            email.message_from_string(
+                f"Subject: {listing.title}", policy=policy.default
+            )["Subject"].split()
+        )
+        if decoded:
+            listing.title = decoded[:255].rstrip()
+    db.commit()
