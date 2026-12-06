@@ -10,6 +10,7 @@ const CATEGORIES = [
 ];
 
 export default function FiltersBar({
+  canViewNominations,
   searchQuery,
   setSearchQuery,
   selectedCategory,
@@ -134,7 +135,7 @@ export default function FiltersBar({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-hairline w-full min-w-0">
         {/* Category Pills (horizontally scrollable on mobile) */}
         <div role="region" tabIndex={0} aria-label="Category filters" className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto min-w-0 pb-1 sm:pb-0">
-          {CATEGORIES.map((cat) => {
+          {CATEGORIES.filter(cat => canViewNominations || cat.id !== 'nomination').map((cat) => {
             const isCatActive = selectedCategory === cat.id;
             return (
               <button

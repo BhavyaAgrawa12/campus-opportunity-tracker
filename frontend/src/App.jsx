@@ -635,6 +635,7 @@ function Dashboard() {
 
               {/* Search & Filters Bar */}
               <FiltersBar
+                canViewNominations={user?.role === 'student' && user.email?.toLowerCase().endsWith('@poornima.edu.in')}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
                 selectedCategory={selectedCategory}
