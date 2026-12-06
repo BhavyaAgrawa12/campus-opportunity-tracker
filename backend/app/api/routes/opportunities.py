@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote, urlencode
 from fastapi.responses import RedirectResponse
 from typing import Annotated
@@ -282,8 +283,11 @@ def open_college_mail(opportunity_id: UUID, db: DbDep, user: CurrentUser):
     opportunity = db.get(Opportunity, opportunity_id)
     if opportunity is None or opportunity.source != "college_email" or opportunity.status == OpportunityStatus.removed:
         raise HTTPException(404, "College nomination not found.")
-    subject = opportunity.title.replace('"', ' ').replace("\n", " ").replace("\r", " ")
-    search = quote(f'subject:"{subject}"', safe="")
+    subject = opportunity.title.split("|", 1)[0]
+    words = re.findall(r"[^\W_]+", subject, flags=re.UNICODE)
+    if [word.casefold() for word in words[:2]] == ["nomination", "form"]:
+        words = ["nomination", *words[2:6]]
+    search = quote(" ".join(f"subject:{word}" for word in words), safe="")
     gmail = f"https://mail.google.com/mail/#search/{search}"
     params = urlencode({"Email": user.email, "continue": gmail})
     return RedirectResponse(f"https://accounts.google.com/AccountChooser?{params}",

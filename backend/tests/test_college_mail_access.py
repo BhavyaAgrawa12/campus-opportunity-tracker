@@ -27,7 +27,18 @@ def test_college_nomination_requires_college_student(client):
     assert (chooser.netloc, chooser.path) == ("accounts.google.com", "/AccountChooser")
     params = parse_qs(chooser.query)
     assert params["Email"] == ["student@poornima.edu.in"]
-    assert unquote(params["continue"][0]) == 'https://mail.google.com/mail/#search/subject:"Summer Internship"'
+    assert unquote(params["continue"][0]) == 'https://mail.google.com/mail/#search/subject:Summer subject:Internship'
+
+    agrasen = _create_opp(client, admin, title=(
+        "Nomination Form - Agrasen Engineering Industries Pvt. Ltd. | B.Tech-(CS, IT) & MCA Batch 2027."
+    ), source="college_email", application_url="https://example.org/agrasen")
+    redirect = client.get(f'/api/opportunities/{agrasen["id"]}/college-mail',
+                          headers=student, follow_redirects=False)
+    gmail = parse_qs(urlsplit(redirect.headers["location"]).query)["continue"][0]
+    assert unquote(urlsplit(gmail).fragment) == (
+        "search/subject:nomination subject:Agrasen subject:Engineering subject:Industries subject:Pvt"
+    )
+
 
 
 def test_folded_gmail_nomination_subject_fits_database():
